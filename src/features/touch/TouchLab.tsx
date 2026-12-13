@@ -814,8 +814,10 @@ export function TouchTestPage() {
               {validTestId === 'edges' && <span><b>{pointerEdgeZones.size}</b> / 8 AREAS</span>}
               {validTestId === 'multitouch' && <span><b>{maxConcurrentTouchPointers}</b> MAX TOUCH POINTS</span>}
             </div>
-            <button className="button button-outline touch-fullscreen-toggle" type="button" onClick={toggleExerciseFullscreen} aria-label={isFullscreen ? 'Leave fullscreen' : 'Enter fullscreen'}>{isFullscreen ? <Minimize size={16} /> : <Expand size={16} />}{isFullscreen ? 'Leave fullscreen' : 'Enter fullscreen'}</button>
-            {started ? <button className="button button-dark" type="button" onClick={finish}>Finish <Check size={17} /></button> : <div className="touch-finished-actions"><button className="button button-outline" type="button" onClick={start}>Retry</button>{!showObservation && <button className="button button-dark" type="button" onClick={() => setShowObservation(true)}>Save result <ArrowRight size={17} /></button>}</div>}
+            <div className={`touch-run-actions ${started ? 'is-active' : 'is-finished'}`}>
+              <button className="button button-outline touch-fullscreen-toggle" type="button" onClick={toggleExerciseFullscreen} aria-label={isFullscreen ? 'Leave fullscreen' : 'Enter fullscreen'}>{isFullscreen ? <Minimize size={16} /> : <Expand size={16} />}{isFullscreen ? 'Leave fullscreen' : 'Enter fullscreen'}</button>
+              {started ? <button className="button button-dark" type="button" onClick={finish}>Finish <Check size={17} /></button> : <div className="touch-finished-actions"><button className="button button-outline" type="button" onClick={start}>Retry</button>{!showObservation && <button className="button button-dark" type="button" onClick={() => setShowObservation(true)}>Save result <ArrowRight size={17} /></button>}</div>}
+            </div>
           </div>
           {fullscreenNotice && <div className="touch-fullscreen-notice" role="status"><Expand size={15} /><span>{fullscreenNotice}</span></div>}
 
