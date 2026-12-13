@@ -361,6 +361,7 @@ describe('application routes', () => {
     expect(await screen.findByRole('heading', { name: 'Smart device health check' })).toBeTruthy()
     expect(screen.getByText(/microphone, camera, vibration, and sensor actions remain optional/i)).toBeTruthy()
     const overview = screen.getByRole('list', { name: 'Smart device check steps' })
+    expect(overview.classList.contains('full-check-steps')).toBe(true)
     expect(within(overview).getAllByRole('listitem')).toHaveLength(7)
     expect(within(overview).getByText('Display patterns')).toBeTruthy()
     expect(within(overview).getByText('Touch coverage')).toBeTruthy()
@@ -684,6 +685,30 @@ describe('application routes', () => {
         expect(screen.getByRole('button', { name: /^finish/i })).toBeTruthy()
         rendered.unmount()
       }
+    } finally {
+      if (pointerEventDescriptor) Object.defineProperty(window, 'PointerEvent', pointerEventDescriptor)
+      else Reflect.deleteProperty(window, 'PointerEvent')
+      if (fullscreenDescriptor) Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', fullscreenDescriptor)
+      else Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen')
+    }
+  })
+
+  it('keeps touch checks immersive and usable when native fullscreen is unavailable', async () => {
+    const pointerEventDescriptor = Object.getOwnPropertyDescriptor(window, 'PointerEvent')
+    const fullscreenDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'requestFullscreen')
+    Object.defineProperty(window, 'PointerEvent', { configurable: true, value: class MockPointerEvent {} })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: undefined })
+
+    try {
+      window.history.pushState({}, '', '/tests/touch/grid')
+      const rendered = render(<App />)
+      fireEvent.click(await screen.findByRole('button', { name: /start touch test/i }))
+      expect((await screen.findByRole('status')).textContent).toContain('Native fullscreen is unavailable')
+      expect(document.body.classList.contains('touch-mode')).toBe(true)
+      expect(screen.getByRole('button', { name: /enter fullscreen/i })).toBeTruthy()
+      expect(screen.getByRole('group', { name: 'Touch the grid touch input test surface' })).toBeTruthy()
+      rendered.unmount()
+      expect(document.body.classList.contains('touch-mode')).toBe(false)
     } finally {
       if (pointerEventDescriptor) Object.defineProperty(window, 'PointerEvent', pointerEventDescriptor)
       else Reflect.deleteProperty(window, 'PointerEvent')
