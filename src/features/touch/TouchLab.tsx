@@ -787,7 +787,7 @@ export function TouchTestPage() {
   if (!test || !copy || !validTestId) return null
 
   return (
-    <div className="page-stack touch-session-page" ref={sessionRef}>
+    <div className={`page-stack touch-session-page ${started ? 'is-running' : ''}`} ref={sessionRef}>
       <button className="back-link" type="button" onClick={() => { activePointers.current.clear(); setStarted(false); void leaveExerciseFullscreen(false).finally(() => navigate(guidedBackUrl)) }}><ArrowLeft size={15} /> {guidedBackLabel}</button>
       <div className="touch-session-header">
         <div><div className="eyebrow">{isFullCheck ? `SMART CHECK / STEP ${guidedStep + 1} OF 7` : `TOUCH CHECK / ${TOUCH_TESTS.findIndex((item) => item.id === validTestId) + 1} OF 4`}</div><h1>{test.title}</h1><p>{isFullCheck ? 'Touch every square with your finger. Only touch events received by the browser count.' : copy.intro}</p></div>
