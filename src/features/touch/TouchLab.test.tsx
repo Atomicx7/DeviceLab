@@ -79,6 +79,35 @@ describe('touch test evidence', () => {
     }
   })
 
+  it('observes viewport touches that land on floating controls without disabling their actions', async () => {
+    const pointerDescriptor = Object.getOwnPropertyDescriptor(window, 'PointerEvent')
+    Object.defineProperty(window, 'PointerEvent', { configurable: true, value: class PointerEventMock {} })
+
+    try {
+      mountGrid()
+      fireEvent.click(await screen.findByRole('button', { name: 'Start touch test' }))
+      const surface = screen.getByRole('group', { name: /touch input test surface/i })
+      const coverageGrid = screen.getByRole('group', { name: /20-square touch coverage grid/i })
+      vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue({
+        x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 500, width: 400, height: 500, toJSON: () => ({}),
+      } as DOMRect)
+      vi.spyOn(coverageGrid, 'getBoundingClientRect').mockReturnValue({
+        x: 14, y: 42, left: 14, top: 42, right: 386, bottom: 486, width: 372, height: 444, toJSON: () => ({}),
+      } as DOMRect)
+
+      const finishButton = screen.getByRole('button', { name: 'Finish' })
+      fireEvent(finishButton, pointerEvent('pointerdown', 'touch', 21, 20, 50))
+      fireEvent(finishButton, pointerEvent('pointerup', 'touch', 21, 20, 50))
+
+      expect(screen.getByRole('button', { name: 'Square 01, touch input received' })).toBeTruthy()
+      fireEvent.click(finishButton)
+      expect(await screen.findByText('Evidence incomplete')).toBeTruthy()
+    } finally {
+      if (pointerDescriptor) Object.defineProperty(window, 'PointerEvent', pointerDescriptor)
+      else Reflect.deleteProperty(window, 'PointerEvent')
+    }
+  })
+
   it('uses coalesced pointer samples for the drawing trace when available', async () => {
     const pointerDescriptor = Object.getOwnPropertyDescriptor(window, 'PointerEvent')
     Object.defineProperty(window, 'PointerEvent', { configurable: true, value: class PointerEventMock {} })

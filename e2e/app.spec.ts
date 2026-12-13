@@ -50,7 +50,7 @@ test('Smart Check overview stays as a responsive row list instead of collapsing 
   }
 })
 
-test('touch tests remain immersive without native fullscreen and keep the controls inside the mobile toolbar', async ({ browser }) => {
+test('touch tests measure the full viewport without native fullscreen', async ({ browser }) => {
   for (const width of [390, 320]) {
     const context = await browser.newContext({ viewport: { width, height: 844 } })
     const page = await context.newPage()
@@ -83,8 +83,14 @@ test('touch tests remain immersive without native fullscreen and keep the contro
     if (!toolbarBox || !fullscreenBox || !finishBox || !surfaceBox) throw new Error('Touch toolbar or exercise surface was not laid out.')
     expect(fullscreenBox.y).toBeCloseTo(finishBox.y, 0)
     expect(finishBox.y + finishBox.height).toBeLessThanOrEqual(toolbarBox.y + toolbarBox.height - 6)
-    expect(surfaceBox.y - (toolbarBox.y + toolbarBox.height)).toBeGreaterThanOrEqual(8)
-    expect(surfaceBox.height).toBeGreaterThan(844 * 0.6)
+    expect(surfaceBox.x).toBeCloseTo(0, 0)
+    expect(surfaceBox.y).toBeCloseTo(0, 0)
+    expect(surfaceBox.width).toBeCloseTo(width, 0)
+    expect(surfaceBox.height).toBeCloseTo(844, 0)
+    expect(toolbarBox.x).toBeGreaterThanOrEqual(0)
+    expect(toolbarBox.y).toBeGreaterThanOrEqual(0)
+    expect(toolbarBox.x + toolbarBox.width).toBeLessThanOrEqual(width)
+    expect(toolbarBox.y + toolbarBox.height).toBeLessThanOrEqual(844)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 
     await finishButton.click()

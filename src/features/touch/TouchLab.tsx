@@ -371,7 +371,7 @@ export function TouchTestPage() {
     return { x, y, nx: normalizedCoordinate(x / width), ny: normalizedCoordinate(y / height) }
   }
 
-  const getPoint = (event: ReactPointerEvent<HTMLDivElement>): StagePoint => pointFromClient(event.currentTarget, event.clientX, event.clientY)
+  const getPoint = (event: ReactPointerEvent<HTMLDivElement>): StagePoint => pointFromClient(stageRef.current ?? event.currentTarget, event.clientX, event.clientY)
 
   const getCoalescedPoints = (event: ReactPointerEvent<HTMLDivElement>): StagePoint[] => {
     const nativeEvent = event.nativeEvent
@@ -382,8 +382,9 @@ export function TouchTestPage() {
       // Coalesced-event access is optional; the dispatched pointer event remains the fallback.
     }
     const points: StagePoint[] = []
+    const surface = stageRef.current ?? event.currentTarget
     for (const sample of [...samples, nativeEvent]) {
-      const point = pointFromClient(event.currentTarget, sample.clientX, sample.clientY)
+      const point = pointFromClient(surface, sample.clientX, sample.clientY)
       const previous = points[points.length - 1]
       if (!previous || previous.x !== point.x || previous.y !== point.y) points.push(point)
     }
@@ -426,14 +427,18 @@ export function TouchTestPage() {
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!started || !validTestId) return
-    event.preventDefault()
+    const target = event.target
+    const beganOnControl = target instanceof Element && Boolean(target.closest('button, a, input, select, textarea, [role="button"]'))
+    if (!beganOnControl) event.preventDefault()
     const pointerType = recordPointerEvent(event, 'down')
     const point = getPoint(event)
     const pointerId = event.pointerId
-    try {
-      event.currentTarget.setPointerCapture(pointerId)
-    } catch {
-      setCaptureFailures((value) => value + 1)
+    if (!beganOnControl) {
+      try {
+        event.currentTarget.setPointerCapture(pointerId)
+      } catch {
+        setCaptureFailures((value) => value + 1)
+      }
     }
 
     activePointers.current.set(pointerId, { pointerType, point })
@@ -787,7 +792,15 @@ export function TouchTestPage() {
   if (!test || !copy || !validTestId) return null
 
   return (
-    <div className={`page-stack touch-session-page ${started ? 'is-running' : ''}`} ref={sessionRef}>
+    <div
+      className={`page-stack touch-session-page ${started ? 'is-running' : ''}`}
+      ref={sessionRef}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onLostPointerCapture={onLostPointerCapture}
+    >
       <button className="back-link" type="button" onClick={() => { activePointers.current.clear(); setStarted(false); void leaveExerciseFullscreen(false).finally(() => navigate(guidedBackUrl)) }}><ArrowLeft size={15} /> {guidedBackLabel}</button>
       <div className="touch-session-header">
         <div><div className="eyebrow">{isFullCheck ? `SMART CHECK / STEP ${guidedStep + 1} OF 7` : `TOUCH CHECK / ${TOUCH_TESTS.findIndex((item) => item.id === validTestId) + 1} OF 4`}</div><h1>{test.title}</h1><p>{isFullCheck ? 'Touch every square with your finger. Only touch events received by the browser count.' : copy.intro}</p></div>
@@ -802,7 +815,7 @@ export function TouchTestPage() {
             ? <button className="button button-primary button-large touch-preflight-start" type="button" onClick={() => void recordUnsupportedStep()} disabled={saving}>Record unsupported result <ArrowRight size={18} /></button>
             : <button className="button button-primary button-large touch-preflight-start" type="button" onClick={start} disabled={support?.level === 'unsupported'}>{support?.level === 'unsupported' ? 'Unavailable in this browser' : isFullCheck ? 'Start touch step' : 'Start touch test'} {!support || support.level !== 'unsupported' ? <ArrowRight size={18} /> : null}</button>}
           <div className="touch-preflight-meta"><span><span className={`status-dot ${support?.level === 'supported' ? 'status-dot-live' : 'status-dot-neutral'}`} />{support?.level === 'supported' ? 'Use a finger on the screen' : support?.reason ?? 'Touch input is unavailable'}</span><span>Results stay on this device</span></div>
-          <div className="touch-preflight-limit"><CircleHelp size={16} /><span>Shows browser input only. It can’t measure response time or diagnose damage. Fullscreen opens when available.</span></div>
+          <div className="touch-preflight-limit"><CircleHelp size={16} /><span>Only input delivered to the page is counted across the viewport, including over floating controls. OS gesture areas and browser overlays cannot be tested, and this cannot measure hardware latency or diagnose damage.</span></div>
         </section>
       ) : (
         <>
@@ -824,11 +837,6 @@ export function TouchTestPage() {
           <div
             ref={stageRef}
             className={`touch-test-surface touch-surface-${validTestId} ${started ? 'is-capturing' : 'is-paused'}`}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerCancel}
-            onLostPointerCapture={onLostPointerCapture}
             role="group"
             aria-label={`${test.title} touch input test surface`}
           >
