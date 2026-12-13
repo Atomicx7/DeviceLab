@@ -2,30 +2,53 @@
 
 This plan turns the [product specification](PRODUCT_SPEC.md) into sequenced, verifiable work. It assumes one primary developer and a public beta target. The 28-working-day outline is an aggressive baseline; allow **4–6 weeks** for device compatibility, accessibility, and release fixes.
 
-**Implementation status:** V1 core includes the display catalog/player, four event-derived touch exercises, browser-reported device details, local reports and PDF export, adaptive themes, and an offline app shell. The phone-first home offers a guided full screen + touch check, an individual-test picker, and a scrollable Pocket Lab section featuring the Metal Detector game and linking to all tools. The Play page puts the Metal Detector game first and places Sound Meter, Sensor Readings, and Field Explorer links directly beneath Star Catch. Pocket Lab uses a live dBFS sound meter and permission-gated sensor/tilt experiments outside reports. The product retains **B — Arcade Sampler** colors and actual browser evidence, but the home is a task launcher rather than a display-preview hero. Website controls have a locally generated, toggleable mechanical click, suppressed during diagnostic tests, Pocket Lab capture, and the Metal Detector game. The latest automated suite has 52 passing tests and the production build succeeds. Visual review of the latest Home/Pocket Lab/Arcade changes, physical Android/iOS sign-off, and deployment remain outstanding.
+## Guide reconciliation and implementation plan (2026-12-11)
+
+### Repository audit
+
+At the audit baseline, the app already had the right foundation and should be extended, not replaced: `App.tsx` owned the current React Router routes; `FullCheckPage.tsx` provided the `/tests/full` screen-and-touch overview; `TestChooserPage.tsx` owned the manual-test picker and optional inspection session; `DisplayLab.tsx` and `TouchLab.tsx` owned their existing players; `DeviceTestPage.tsx` composed the speaker, microphone, vibration, camera, and sensor checks; `core/types.ts`, `report.ts`, `storage.ts`, and `inspectionSessions.ts` owned result contracts and local reports. `/reports` already supported history, PDF, JSON backup/restore, and user-initiated copy/share. `/device`, `/support`, `/play`, and `/pocket-lab` were present. The implementation extends those routes and keeps the arcade/experiments secondary.
+
+The audit identified workflow and truth-in-results gaps at that point: `/tests/full` covered only display + touch; `/tests/inspection/phone` was not yet a dedicated buyer checklist; reports lacked explicit permission-denied and skipped states; incomplete device captures could synthesize a user observation; the guided workflow omitted available device checks; and display gradients/motion and pointer traces could be more complete without claiming physical measurements. These gaps are addressed in the implementation status below. Battery, charging, buttons, exact model, refresh rate, physical pixel health, and other inaccessible hardware conditions must stay explicitly outside browser verdicts.
+
+### Implementation sequence
+
+1. **Result and report contracts:** extend the existing schema compatibly with explicit skipped/permission-denied/failed capture states, user-action versus user-impression observation labels, and user-only checklist results. Preserve existing v1 status values and old backups. Update report detail, summary, PDF, styles, and backup validation together.
+2. **Guided Smart Device Health Check:** evolve `/tests/full` into a local, resumable sequence over the existing display, touch, speaker, microphone, vibration, camera, and sensor routes. Reuse each current component; make skip explicit, pass one report ID through every step, and keep each API behind its current Start action. Finish with one local report and no combined health score.
+3. **Display and touch accuracy:** add horizontal and vertical gradient patterns, adjustable/pauseable browser motion with reduced-motion handling, and use coalesced pointer samples where the browser supplies them. Keep grid/edge/multi-touch evidence based on received touch events only; do not infer pressure, latency, refresh rate, or physical pixel condition.
+4. **Dedicated used-phone inspection:** add a buyer-specific route and local inspection profile. Reuse the Smart Check for browser-accessible tests, add a separate user-reported hands-on checklist for physical items the browser cannot inspect, and return both to the same local report. Never collect IMEI/serial data or present manual answers as browser evidence.
+5. **Verification and product docs:** add focused contract, workflow, permission, skip, lifecycle, and route tests; update product/acceptance docs and current validation counts; run unit tests, production build, and diff checks. Keep physical-phone and Playwright browser validation limitations explicit.
+
+**Implementation status:** The five phases in this plan are implemented in the current worktree. `/tests/full` is a resumable seven-step Smart Device Health Check over the existing display, touch, speaker, microphone, vibration, camera, and sensor modules; each step appends to one local report. `/tests/inspection/phone` provides a separate six-item, user-reported hands-on checklist and can reuse that same report for Smart Check results. Browser evidence, user impressions/actions, and manual observations remain distinguishable. Optional microphone, camera, vibration, and sensor actions start only from their explicit controls; skipped, unsupported, denied, failed, and incomplete states are not presented as success. Reports retain schema-v1 compatibility and no combined health score or unsupported hardware diagnosis is produced. Display gradients/motion and touch sample handling have been improved. The phone-first home, opt-in CRT/Dino Dash, optional Pocket Lab experiments, Metal Detector arcade game, adaptive themes, local sound preference, and offline shell remain in place. Pocket Lab experiment readings and arcade scores stay outside reports. Unit/component tests and the production build pass. The configured Playwright suite cannot launch here because its Chromium headless-shell binary is missing. Browser, physical-device, and assistive-technology behavior is not claimed as verified. Hands-on Android/iOS sign-off, visual review, and deployment remain outstanding.
 
 ### Current implementation checkpoint
 
-- **Implemented:** React/Vite app routes; six display checks; drawing, grid, edge/corner, and multi-touch exercises; browser-reported device information; local report history and PDF export; adaptive themes; offline caching of the shell, self-hosted type, and local JS dependencies.
-- **Verified before the Pocket Lab extension:** browser QA covered routes at 320px, 390px, and 1440px; synthetic input exercised drawing, pointer/keyboard separation, retry, edge taps and movement, simultaneous touch IDs, report creation, PDF download, theme switching, and offline report/PDF flows. This is workflow verification—not physical device validation.
-- **Pocket Lab verification:** automated tests cover permission-free entry/tool switching, explicit microphone requests, late-stream/audio-context cleanup, sensor Stop/hidden/unmount cleanup, memory-only retained samples, and unsupported motion/orientation states. Actual browser microphone behavior and physical sensor availability still need browser/device testing; no physical reading is claimed as verified.
-- **Still pending:** hands-on Android Chrome and iOS Safari testing; user approval of the final visual direction/screenshots; manual visual review of exported PDFs with varied note lengths; and public Cloudflare deployment.
+- **Implemented:** schema-v1-compatible report/result contracts; local report history and resumable sessions; seven-step Smart Check using existing routes; a separate pre-purchase phone checklist sharing the Smart Check report; browser/user observation source and kind distinctions; skip, permission-denied, unsupported, failed, and incomplete result handling; explicit-action optional capture; PDF and JSON backup/restore; display and touch improvements; product/acceptance documentation.
+- **Automated verification:** the unit/component suite covers report/backup compatibility, guided and phone-inspection flows, device-check permissions and lifecycle cleanup, display/touch behavior, and separate observations. These tests do not validate physical output or sensor hardware.
+- **Browser/physical review:** Playwright E2E remains blocked until Chromium is available. Hands-on Android Chrome and iOS Safari testing, keyboard/screen-reader review, visual review of narrow/wide layouts and exported PDFs, and public deployment remain pending.
+
+### Current validation summary
+
+- `npm test -- --run --reporter=dot`: **90 tests pass across 14 files**.
+- `npm run build`: passes.
+- `git diff --check`: clean.
+- Playwright E2E: not completed; Chromium headless shell is missing at `/home/user/.cache/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell`.
+- Automated browser API mocks verify UI/report behavior only. They do not verify physical speaker output, microphone quality, camera optics, haptic motor behavior, sensor calibration, or mobile OS permissions.
 
 The milestone descriptions below preserve the original scope and acceptance criteria; their sequential “Build” lists are not a claim that release sign-off is complete.
 
 ## 1. Delivery strategy
 
-Build a vertical slice of the defining experience before investing in a large dashboard:
+The implemented vertical slice keeps the browser tests, local report, and optional experiences distinct:
 
-> Home → guided full check (display patterns → touch coverage grid → combined local report), or choose a specific test; Play → optional arcade games.
+> Home → seven-step Smart Device Health Check → one resumable local report; Home → pre-purchase phone inspection → separate hands-on observations plus optional Smart Check in that same report; Tests → individual modules; Play → optional arcade games.
 
-Then add touch exercises, device information, durable reports/PDF export, and cross-device hardening. Establish the diagnostic registry and result contracts in the foundation milestone so tests do not become page-specific implementations.
+The remaining release work is cross-device compatibility, accessibility, visual review, and deployment sign-off. The numbered milestones below preserve the original staged delivery plan for historical context; they are not a current list of unimplemented features.
 
 ### Release boundary
 
-**V1 core ships:** Display Lab, Touch Lab, Device Information, locally stored reports, client-side PDF export, adaptive theme, and offline-after-first-load support.<br />
-**Optional Pocket Lab:** a live mic-relative sound meter, browser-exposed sensor readings, and a relative tilt/field explorer. These stay memory-only, are permission-gated, and are not diagnostic results. The Metal Detector game is a relative magnetic-field game, not a real metal detector.<br />
-**Still out of scope:** camera, battery/proximity diagnosis, cloud accounts, report links/QR, shop workflows, health scores, and any hardware certification.
+**V1 core ships:** Display Lab, Touch Lab, Device Information, browser-assisted speaker/microphone/vibration/camera/sensor checks, resumable local inspection sessions, local reports with PDF/JSON backup/restore and user-initiated summary handoff, adaptive theme, and offline-after-first-load support.<br />
+**Optional Pocket Lab:** live mic-relative sound and sensor/tilt experiments outside report mode. These stay memory-only and permission-gated. The Metal Detector game prefers relative magnetic-field readings and may use a clearly labeled compass-heading fallback; neither mode is a real metal detector.<br />
+**Still out of scope:** hardware diagnosis/certification, battery/proximity/charging diagnosis, cloud accounts, hosted report links/QR, and shop workflows.
 
 ### Proposed implementation stack
 
@@ -33,7 +56,7 @@ Then add touch exercises, device information, durable reports/PDF export, and cr
 - React Router for page routes.
 - Semantic CSS custom properties and a small app stylesheet for light/dark tokens and responsive layouts; no runtime styling dependency.
 - Native Pointer Events, Fullscreen API, and optional Screen Wake Lock behind small capability-checked adapters. Pocket Lab uses Web Audio and Generic Sensor / DeviceMotion / DeviceOrientation APIs only after a per-tool user gesture, with explicit lifecycle cleanup.
-- IndexedDB for report history (a small wrapper such as `idb` is acceptable); local storage only for theme preference.
+- IndexedDB for report history with a local-storage fallback; local preferences remain on-device. Offer versioned, validated JSON backups for user-controlled report backup and restore.
 - Vitest + React Testing Library for unit/component tests; Playwright for browser workflow and responsive checks.
 - Client-side PDF generation, loaded only on export. Keep the exporter behind an interface so bundle size can be measured and changed if needed.
 - CSS transitions for ordinary UI; avoid a heavy animation dependency unless a concrete interaction requires it.
@@ -124,7 +147,7 @@ A complete, end-to-end display inspection session. This is the first demoable pr
 
 **Deliverable**
 
-Four repeatable touch exercises that work with mouse/pen input for development and touch input on real phones.
+Four repeatable touch exercises use Pointer Events. Mouse and pen help with development, but only touch input counts toward touch-task completion; physical phone testing is still required.
 
 **Exit criteria**
 
@@ -134,28 +157,29 @@ Four repeatable touch exercises that work with mouse/pen input for development a
 - Multi-touch count is derived only from pointer IDs actually observed during the session.
 - A physical Android phone and iPhone have been used to test the touch surfaces.
 
-### M4 — Device Information, results, and local reports (Days 13–16)
+### M4 — Device Information, browser-assisted checks, and local reports (Days 13–16)
 
 **Build**
 
 - Device Information screen with explicit browser-reported labels and “not available” states.
-- Normalized result summary and report builder using the versioned report schema.
+- Browser-assisted speaker, microphone, vibration, camera-preview, and exposed-sensor checks with explicit action/permission boundaries and reliable resource cleanup.
+- Normalized result summary and report builder using the versioned schema, including separate browser evidence and user impressions, unsupported/incomplete states, and sourced measurements.
 - IndexedDB repository: create, list, read, delete one, clear all, and handle storage errors.
-- Reports list, report detail, empty state, and confirmation dialogs.
-- Client-side PDF export with date, environment, test status, sourced observations, measurements, limitations, and disclaimer.
+- Reports list/detail, resumable local inspection sessions, JSON backup/restore, and confirmation dialogs.
+- Client-side PDF and plain-text support/AI handoff with date, environment, test status, sourced observations, measurements, limitations, and disclaimer. Copy/share/export remain user initiated.
 - Safe user-note rendering and an export preview/check for long content.
 
 **Deliverable**
 
-Users can complete tests, reload the app, revisit a local report, delete it, and export a useful PDF without an account or network.
+Users can complete browser-assisted checks, reload the app, revisit local reports, append results to an inspection, and export or hand off a reviewed summary without automatic upload or an account.
 
 **Exit criteria**
 
-- Acceptance criteria R-01 through R-07 pass.
-- Reports persist after reload and are still readable offline.
-- PDF is generated locally; manual review confirms no clipped/missing results across short and long note cases.
-- Unsupported and not-run tests are not represented as failures.
-- No report information is sent over the network.
+- Acceptance criteria R-01 through R-08 and B-01 through B-08 pass.
+- Reports persist after reload, device checks append to active sessions, and local results remain readable offline.
+- PDF and handoff summaries are generated locally; manual review confirms sourced observations, limitations, and no clipped/missing results across short and long notes.
+- Unsupported APIs, permission denial, and incomplete capture are not represented as hardware failures.
+- No report data is transmitted automatically; sharing/export only occurs after an explicit user action.
 
 ### M5 — Compatibility, accessibility, offline, and reliability (Days 17–21)
 
@@ -203,7 +227,7 @@ A public beta that loads on phones, completes display/touch flows, keeps reports
 
 ### Optional Pocket Lab extension (separate from the core diagnostic engine)
 
-- **Implemented:** A three-choice phone-first home, individual-test picker, guided full-check flow, and `/play` arcade. `/pocket-lab` provides a live dBFS meter, browser-exposed pressure/magnetometer/ambient-light readings, motion-inferred cadence, relative numeric tilt, and a playful magnetic-field sweep. The clap-tail and bubble-style level visuals were removed.
+- **Implemented:** A phone-first home centered on the seven-step Smart Device Health Check and individual-test picker, with the dedicated pre-purchase phone-inspection route; optional games and secondary tools; and `/play` arcade. `/pocket-lab` provides a live dBFS meter, browser-exposed pressure/magnetometer/ambient-light readings, motion-inferred cadence, relative numeric tilt, and a playful magnetic-field sweep. The clap-tail and bubble-style level visuals were removed.
 - **Guardrails:** No permission on entry; per-tool explicit start; no persistence, reports, PDF, logs, or network transfer; cleanup on stop/hidden/page exit/unmount. UI copy disclaims calibrated acoustics, absolute altitude, pedometer accuracy, and stud/utility detection.
 - **Remaining verification:** automated route/permission/lifecycle coverage passes; manually test the mic meter and sensor-capable Android/iOS browsers. Browser API support is not inferred from desktop emulation.
 
@@ -227,7 +251,9 @@ A public beta that loads on phones, completes display/touch flows, keeps reports
 - Fullscreen rejection and inline fallback.
 - Escape/exit controls and keyboard focus.
 - Touch grid completion and resize behavior.
-- Unsupported, not-run, inconclusive, storage failure, and empty-report states.
+- Unsupported, denied, incomplete, not-run, inconclusive, storage failure, and empty-report states.
+- Device-check start/stop controls, browser API permissions, local-only microphone/camera capture, sensor summaries, and distinct browser/user observations.
+- Device results appended to an active inspection, plain-text handoff, PDF labels, and JSON backup/restore.
 - Delete-one and clear-all report confirmation.
 
 Mock browser APIs only for deterministic behavior. Do not treat mocks as hardware validation.
@@ -247,9 +273,9 @@ Playwright device emulation validates layout and flows only; it cannot validate 
 
 | Environment | Priority | Must verify |
 |---|---:|---|
-| Android Chrome, current stable | Critical | Fullscreen/fallback, colors, rotation, touch, multi-touch, background/return |
-| iOS Safari, current supported iOS | Critical | Inline fallback/available fullscreen behavior, safe exit, touch gestures, rotation, viewport changes |
-| Samsung Internet on Android | High | Fullscreen controls, pointer/touch behavior, browser chrome, theme |
+| Android Chrome, current stable | Critical | Fullscreen/fallback, colors, rotation, touch/multi-touch, speaker route, microphone, vibration, camera, exposed sensors, background cleanup |
+| iOS Safari, current supported iOS | Critical | Inline/fullscreen behavior, safe exit, touch gestures, microphone/camera permission, available sensors, route/background cleanup |
+| Samsung Internet on Android | High | Fullscreen controls, pointer/touch behavior, audio route, camera/microphone permission, browser chrome, theme |
 | iOS Chrome | High | WebKit-specific behavior, safe exit, touch, report flow |
 | Desktop Chrome | Medium | Keyboard controls, pointer/mouse, fullscreen, PDF |
 | Desktop Firefox | Medium | Pattern layout, pointer input, fullscreen fallback, report export |
@@ -264,7 +290,7 @@ For each physical test, record browser/version, OS/version, viewport/orientation
 - Switch apps/background the tab and return.
 - Reload or navigate away during an active test.
 - Storage disabled/full or IndexedDB unavailable.
-- API absent or capability check throws.
+- API absent or capability check throws; microphone/camera permission denied or capture interrupted.
 - Screen Wake Lock unavailable or release fails.
 - Reduce-motion enabled.
 - Offline after app shell has been cached.
@@ -280,7 +306,7 @@ A feature is done only when all applicable items are true:
 5. Keyboard, labels, focus, touch targets, and reduced-motion behavior are checked.
 6. It has been tested on at least one relevant real phone before calling it device-ready.
 7. User-facing language distinguishes browser-observed data from user-reported observations.
-8. No personal report data leaves the device.
+8. No personal report data is sent automatically; any copy/share/export requires explicit user action and review.
 
 ## 5. Beta release checklist
 
@@ -291,10 +317,11 @@ A feature is done only when all applicable items are true:
 - [ ] Black, white, RGB, grayscale, gradient, checkerboard, fine-grid, and motion patterns
 - [ ] Touch drawing, coverage grid, edge test, and multi-touch visualization
 - [ ] Device Information page with browser-reported labels
-- [ ] Optional Pocket Lab permission, accuracy, lifecycle, and physical-device review (or clearly defer it from beta)
+- [ ] Speaker, microphone, vibration, camera-preview, and exposed-sensor checks with explicit permissions, cleanup, and limitations
+- [ ] Optional Pocket Lab experiment permission, accuracy, lifecycle, and physical-device review (or clearly defer it from beta)
 - [ ] Results with separate browser/user observations and no aggregate health score
-- [ ] IndexedDB local report history and deletion
-- [ ] Client-side PDF export and limitation disclaimer
+- [ ] IndexedDB local report history, resumable inspection sessions, and deletion
+- [ ] Client-side PDF, JSON backup/restore, and user-initiated support/AI summary handoff
 - [ ] Offline app shell after initial load
 - [ ] Android Chrome and iOS Safari physical-device sign-off
 - [ ] Responsive, accessibility, performance, security, and privacy review
@@ -308,7 +335,7 @@ Treat X as an experiment, not a forecast:
 
 1. Recruit 20–50 beta testers with different Android phones and iPhones; ask them to report browser compatibility, not upload device reports.
 2. Record a 10–15 second screen demo showing pure color transitions, grayscale, then a touch heatmap. Include a caption that says “visual inspection,” not “certified hardware diagnosis.”
-3. Launch with the second-hand phone use case: “Before buying a used phone, check its screen and touch in your browser.”
+3. Launch with the second-hand phone use case: “Inspect a used phone with browser-assisted checks and a separate hands-on checklist. Results stay local, and the browser does not diagnose hardware.”
 4. Publish known limitations alongside the link; make the product free and usable without signup.
 5. Gather voluntary feedback and prioritize device-specific failures before chasing impressions.
 

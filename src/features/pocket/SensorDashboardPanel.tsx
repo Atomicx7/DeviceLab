@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Activity, Info, Lightbulb, Magnet, Wind } from 'lucide-react'
 import { clamp, luxCue, relativeAltitudeMeters, sparklinePoints } from './measurements'
 import { getNativeSensorConstructor, hasMotionEvent, requestEventPermission, sensorErrorMessage, type NativeSensor } from './sensorApi'
+import type { DeviceTestCapture } from '../tests/deviceTestTypes'
+
+interface SensorDashboardPanelProps {
+  onCaptureStart?: () => void
+  onCaptureComplete?: (capture: DeviceTestCapture) => void
+  onCaptureUnavailable?: (capture: DeviceTestCapture) => void
+  reportMode?: boolean
+}
 
 type MetricKey = 'pressure' | 'magnetic' | 'light' | 'motion'
 type MetricErrors = Partial<Record<MetricKey, string>>
@@ -22,6 +30,15 @@ function SensorState({ supported, attempted, running, hasValue, error }: { suppo
   return <span className={`pocket-status ${error ? 'is-error' : running && hasValue ? 'is-live' : ''}`}>{label}</span>
 }
 
+function sensorAccessDenied(error: unknown): boolean {
+  const name = error instanceof DOMException
+    ? error.name
+    : error instanceof Event
+      ? (error as Event & { error?: DOMException }).error?.name ?? ''
+      : ''
+  return name === 'NotAllowedError' || name === 'SecurityError'
+}
+
 function sensorValue(sensor: NativeSensor, field: 'pressure' | 'illuminance' | 'x' | 'y' | 'z'): number | null {
   const value = sensor[field]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
@@ -35,7 +52,7 @@ function signed(value: number, digits = 1): string {
   return `${value > 0 ? '+' : ''}${value.toFixed(digits)}`
 }
 
-export function SensorDashboardPanel() {
+export function SensorDashboardPanel({ onCaptureStart, onCaptureComplete, onCaptureUnavailable, reportMode = false }: SensorDashboardPanelProps = {}) {
   const pressureSupported = Boolean(getNativeSensorConstructor('PressureSensor'))
   const magneticSupported = Boolean(getNativeSensorConstructor('Magnetometer'))
   const lightSupported = Boolean(getNativeSensorConstructor('AmbientLightSensor'))
@@ -59,6 +76,7 @@ export function SensorDashboardPanel() {
   const [cadence, setCadence] = useState<number | null>(null)
   const [cadenceHistory, setCadenceHistory] = useState<number[]>([])
   const sensorLeasesRef = useRef<SensorLease[]>([])
+  const stopSensorsRef = useRef<((hidden?: boolean) => void) | null>(null)
   const motionListenerRef = useRef<((event: DeviceMotionEvent) => void) | null>(null)
   const mountedRef = useRef(false)
   const runningRef = useRef(false)
@@ -66,6 +84,10 @@ export function SensorDashboardPanel() {
   const motionBaselineRef = useRef<number | null>(null)
   const stepTimesRef = useRef<number[]>([])
   const sessionStartedAtRef = useRef(0)
+  const sessionWallStartedAtRef = useRef('')
+  const motionSampleCountRef = useRef(0)
+  const permissionDeniedRef = useRef(false)
+  const sensorStartFailureRef = useRef(false)
 
   function reportSensorError(key: MetricKey, message: string) {
     if (mountedRef.current) setErrors((current) => ({ ...current, [key]: message }))
@@ -78,6 +100,8 @@ export function SensorDashboardPanel() {
       const sensor = new SensorConstructor({ frequency: 8 })
       const readingListener: EventListener = () => onReading(sensor)
       const errorListener: EventListener = (event) => {
+        if (sensorAccessDenied(event)) permissionDeniedRef.current = true
+        else sensorStartFailureRef.current = true
         reportSensorError(key, sensorErrorMessage(event))
         try { sensor.stop() } catch { /* The sensor may already be stopped. */ }
       }
@@ -87,7 +111,9 @@ export function SensorDashboardPanel() {
       sensorLeasesRef.current.push({ sensor, onReading: readingListener, onError: errorListener })
       return true
     } catch (error) {
-      const message = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
+      if (sensorAccessDenied(error)) permissionDeniedRef.current = true
+      else sensorStartFailureRef.current = true
+      const message = sensorAccessDenied(error)
         ? 'Permission or browser policy blocked this sensor.'
         : error instanceof Error && error.message
           ? error.message
@@ -111,24 +137,83 @@ export function SensorDashboardPanel() {
   }
 
   function stopSensors(hidden = false) {
+    const completedAt = new Date().toISOString()
+    const startedAt = sessionWallStartedAtRef.current || completedAt
+    const durationMs = Math.max(0, Math.round(performance.now() - sessionStartedAtRef.current))
+    const sensorNames = [
+      pressureSupported && 'barometer',
+      magneticSupported && 'magnetometer',
+      lightSupported && 'ambient-light sensor',
+      motionSupported && 'motion events',
+    ].filter(Boolean)
+    const hasReading = pressure !== null || magnetic !== null || light !== null || motionSampleCountRef.current > 0
+    const emptyEvidenceStatus = permissionDeniedRef.current ? 'permission_denied' as const : sensorStartFailureRef.current ? 'failed' as const : 'incomplete' as const
+    const browserObservations = [`Browser APIs exposed: ${sensorNames.join(', ') || 'none'}.`]
+    const measurements: Record<string, number | string | boolean> = {
+      barometerAvailable: pressureSupported,
+      magnetometerAvailable: magneticSupported,
+      ambientLightAvailable: lightSupported,
+      motionEventsAvailable: motionSupported,
+      motionSamples: motionSampleCountRef.current,
+      stepLikeMovements: steps,
+      captureDurationMs: durationMs,
+    }
+    if (pressure !== null) {
+      const relativeHeight = pressureBaseline === null ? null : relativeAltitudeMeters(pressureBaseline, pressure)
+      browserObservations.push(`Browser-reported air pressure: ${pressure.toFixed(1)} hPa; relative change from the first reading: ${relativeHeight === null ? 'not available' : `${relativeHeight.toFixed(1)} m estimate`}.`)
+      measurements.pressureHpa = Math.round(pressure * 10) / 10
+      if (relativeHeight !== null) measurements.relativeHeightEstimateM = Math.round(relativeHeight * 10) / 10
+    }
+    if (magnetic) {
+      const magnitude = Math.hypot(magnetic.x, magnetic.y, magnetic.z)
+      browserObservations.push(`Browser-reported magnetic field magnitude: ${magnitude.toFixed(1)} µT; values are relative to device axes.`)
+      measurements.magneticMagnitudeMicrotesla = Math.round(magnitude * 10) / 10
+    }
+    if (light !== null) {
+      browserObservations.push(`Browser-reported ambient illuminance: ${light.toFixed(0)} lux.`)
+      measurements.illuminanceLux = Math.round(light)
+    }
+    if (motionStarted) browserObservations.push(`Motion-event listener was accepted; ${motionSampleCountRef.current} usable motion samples and ${steps} step-like movement events were observed.`)
+    for (const message of Object.values(errors)) if (message) browserObservations.push(`Sensor access note: ${message}`)
+    if (permissionDeniedRef.current) browserObservations.push('Permission or browser policy denied access to one or more requested sensors.')
+    if (!hasReading) browserObservations.push('No sensor readings were received during this run.')
+
     releaseSensors()
     setRunning(false)
     setNotice(hidden ? 'Sensors stopped when the page was hidden.' : 'Sensors stopped.')
+    if (reportMode) {
+      const evidenceStatus = hidden ? 'incomplete' as const : hasReading ? 'complete' as const : emptyEvidenceStatus
+      const evidenceSummary = hidden
+        ? 'Sensor capture was interrupted when the page was hidden or left. Any values below are partial and no complete check was performed.'
+        : hasReading
+          ? `Sensor values were received from ${sensorNames.join(', ') || 'available sensor APIs'} during a ${durationMs} ms session. These are browser readings, not calibrated diagnostics.${permissionDeniedRef.current ? ' Access to one or more other sensors was denied; only the listed readings were received.' : ''}`
+          : permissionDeniedRef.current
+            ? 'Sensor access was denied or blocked by browser policy; no usable sensor reading was received.'
+            : sensorStartFailureRef.current
+              ? 'One or more sensor APIs failed to start and no usable sensor reading was received.'
+              : 'Sensor access was attempted, but the browser returned no usable reading during this run.'
+      const capture: DeviceTestCapture = {
+        startedAt,
+        evidenceStatus,
+        evidenceSummary,
+        browserObservations: [...browserObservations, ...(hidden ? ['All active sensor listeners were stopped when the page was hidden or left.'] : [])],
+        measurements,
+      }
+      if (hidden) onCaptureUnavailable?.(capture)
+      else onCaptureComplete?.(capture)
+    }
   }
+  stopSensorsRef.current = stopSensors
 
   useEffect(() => {
     mountedRef.current = true
     const stopWhenHidden = () => {
       if (!document.hidden || !runningRef.current) return
-      releaseSensors()
-      setRunning(false)
-      setNotice('Sensors stopped when the page was hidden.')
+      stopSensorsRef.current?.(true)
     }
     const stopOnPageHide = () => {
       if (!runningRef.current) return
-      releaseSensors()
-      setRunning(false)
-      setNotice('Sensors stopped when you left the page.')
+      stopSensorsRef.current?.(true)
     }
     document.addEventListener('visibilitychange', stopWhenHidden)
     window.addEventListener('pagehide', stopOnPageHide)
@@ -160,10 +245,16 @@ export function SensorDashboardPanel() {
       return
     }
     if (!window.isSecureContext) {
-      setErrors({ motion: 'Sensor access generally requires HTTPS or localhost.' })
+      const message = 'Sensor access generally requires HTTPS or localhost.'
+      setErrors({ motion: message })
+      if (reportMode) {
+        const startedAt = new Date().toISOString()
+        onCaptureUnavailable?.({ startedAt, evidenceStatus: 'incomplete', evidenceSummary: message, browserObservations: [message] })
+      }
       return
     }
 
+    onCaptureStart?.()
     setErrors({})
     setNotice('')
     setAttempted(true)
@@ -183,7 +274,11 @@ export function SensorDashboardPanel() {
     stepTimesRef.current = []
     lastStepAtRef.current = 0
     motionBaselineRef.current = null
+    motionSampleCountRef.current = 0
+    permissionDeniedRef.current = false
+    sensorStartFailureRef.current = false
     sessionStartedAtRef.current = performance.now()
+    sessionWallStartedAtRef.current = new Date().toISOString()
     runningRef.current = true
     setRunning(true)
 
@@ -219,6 +314,7 @@ export function SensorDashboardPanel() {
     void motionPermission.then((granted) => {
       if (!motionSupported || !mountedRef.current || !runningRef.current) return
       if (!granted) {
+        permissionDeniedRef.current = true
         reportSensorError('motion', 'Motion permission was denied or is unavailable. Check browser settings and try again.')
         return
       }
@@ -229,6 +325,7 @@ export function SensorDashboardPanel() {
           ? acceleration
           : fallback
         if (!sample || sample.x === null || sample.y === null || sample.z === null) return
+        motionSampleCountRef.current += 1
         const magnitude = Math.hypot(sample.x, sample.y, sample.z)
         const baseline = motionBaselineRef.current
         motionBaselineRef.current = baseline === null ? magnitude : baseline + (magnitude - baseline) * 0.08
@@ -259,17 +356,29 @@ export function SensorDashboardPanel() {
   const magneticY = magnetic && magneticBaseline ? clamp((magnetic.y - magneticBaseline.y) / 45, -1, 1) : 0
   const supportsAnySensor = pressureSupported || magneticSupported || lightSupported || motionSupported
 
+  useEffect(() => {
+    if (!reportMode || supportsAnySensor) return
+    const startedAt = new Date().toISOString()
+    onCaptureUnavailable?.({
+      startedAt,
+      evidenceStatus: 'not_applicable',
+      evidenceSummary: 'This browser did not expose any of the supported motion, pressure, magnetic-field, or ambient-light APIs.',
+      browserObservations: ['No supported sensor API was exposed by this browser. No sensor was started.'],
+      measurements: { barometerAvailable: false, magnetometerAvailable: false, ambientLightAvailable: false, motionEventsAvailable: false },
+    })
+  }, [onCaptureUnavailable, reportMode, supportsAnySensor])
+
   return (
     <section className="pocket-panel sensor-panel" aria-labelledby="sensor-panel-title">
       <div className="pocket-panel-heading">
         <div>
           <span className="eyebrow">02 / LIVE READINGS</span>
           <h2 id="sensor-panel-title">Sensor readings</h2>
-          <p>Live readings shared by your phone.</p>
+          <p>{reportMode ? 'Start live sensors, move the device gently, then stop to review the browser readings.' : 'Live readings shared by your phone.'}</p>
         </div>
         <div className="pocket-panel-action">
           <button className={`button ${running ? 'button-outline' : 'button-primary'}`} type="button" onClick={startSensors} disabled={!running && !supportsAnySensor}>
-            {running ? <Activity size={16} /> : <Activity size={16} />}{running ? ' Stop sensors' : ' Start live sensors'}
+            <Activity size={16} />{running ? (reportMode ? ' Stop & review sensors' : ' Stop sensors') : (reportMode ? ' Start sensor check' : ' Start live sensors')}
           </button>
           {running && <span className="pocket-status is-live">LIVE</span>}
         </div>

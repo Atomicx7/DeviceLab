@@ -29,7 +29,7 @@ describe('SoundMeterPanel', () => {
       expect(getUserMedia).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole('button', { name: /start sound meter/i }))
       const alert = await screen.findByRole('alert')
-      expect(alert.textContent).toMatch(/microphone access was denied/i)
+      expect(alert.textContent).toMatch(/microphone permission was denied/i)
       expect(getUserMedia).toHaveBeenCalledTimes(1)
       expect(getUserMedia).toHaveBeenCalledWith({ audio: true, video: false })
     } finally {

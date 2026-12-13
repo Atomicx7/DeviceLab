@@ -1,0 +1,148 @@
+import { expect, test } from '@playwright/test'
+
+const openPage = async (page: import('@playwright/test').Page, path = '/') => {
+  await page.goto(path)
+  await expect(page.getByRole('main')).toBeVisible()
+}
+
+test('phone layout presents diagnostic actions and feature labs before optional tools', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  await openPage(page)
+  await expect(page.getByRole('heading', { name: 'Know your device. Test what matters.' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Start testing' })).toHaveAttribute('href', '/tests/full')
+  await expect(page.getByRole('link', { name: /explore all tests/i })).toHaveAttribute('href', '/tests')
+  await expect(page.getByRole('link', { name: /^Open Display Lab/ })).toHaveAttribute('href', '/tests/display')
+  await expect(page.getByRole('link', { name: /^Open Touch Lab/ })).toHaveAttribute('href', '/tests/touch')
+  await expect(page.getByRole('link', { name: /^Open Audio Lab/ })).toHaveAttribute('href', '/tests/device/speaker')
+  await expect(page.getByRole('link', { name: /^Open Camera Lab/ })).toHaveAttribute('href', '/tests/device/camera')
+  await expect(page.getByRole('link', { name: /^Open Sensor Lab/ })).toHaveAttribute('href', '/tests/device/sensors')
+  await expect(page.getByRole('link', { name: /^Open Device Information/ })).toHaveAttribute('href', '/device')
+  await expect(page.getByRole('region', { name: /interactive crt and dino dash/i })).toHaveCount(0)
+  const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' })
+  await expect(mobileNav.getByRole('link', { name: 'More' })).toBeVisible()
+  await mobileNav.getByRole('link', { name: 'More' }).click()
+  await expect(page.getByRole('heading', { name: 'More tools' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await context.close()
+})
+
+test('skip link moves keyboard users to the main content', async ({ page }) => {
+  await openPage(page)
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#main-content$/)
+  await expect(page.locator('#main-content')).toBeFocused()
+})
+
+test('manual checks can be grouped, finished, and persist as one report', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: undefined })
+  })
+  await openPage(page, '/tests')
+  await page.getByText('Build one inspection report').click()
+  await page.getByLabel('Device or inspection label').fill('Used phone inspection')
+  await page.getByLabel('Optional context').fill('Checking before purchase')
+  await page.getByRole('button', { name: /start inspection session/i }).click()
+  await expect(page.getByRole('heading', { name: 'Used phone inspection' })).toBeVisible()
+
+  await page.getByRole('link', { name: /solid colors/i }).click()
+  await page.getByRole('button', { name: 'Start check' }).click()
+  const progress = page.getByRole('progressbar', { name: 'Pattern sequence' })
+  const slideCount = Number(await progress.getAttribute('aria-valuemax'))
+  for (let slide = 1; slide < slideCount; slide += 1) {
+    await page.getByRole('button', { name: 'Next pattern' }).click()
+  }
+  await page.getByRole('button', { name: 'Finish check' }).click()
+  const observationDialog = page.getByRole('dialog', { name: 'What did you notice?' })
+  await expect(observationDialog).toBeVisible()
+  await expect(observationDialog.getByRole('button', { name: 'No issue noticed' })).toBeFocused()
+  await page.getByRole('button', { name: 'No issue noticed' }).click()
+  await page.getByRole('button', { name: 'Save result' }).click()
+  await expect(page.getByRole('heading', { name: 'Used phone inspection' })).toBeVisible()
+
+  await page.getByRole('link', { name: /touch the grid/i }).click()
+  await page.getByRole('button', { name: 'Start touch test' }).click()
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await page.getByRole('button', { name: 'Not sure' }).click()
+  await page.getByRole('button', { name: 'Save result' }).click()
+  await expect(page.getByText('2 results saved so far.')).toBeVisible()
+  await page.getByRole('button', { name: 'Finish inspection' }).click()
+  await expect(page.getByRole('heading', { name: 'Used phone inspection' })).toBeVisible()
+  await expect(page.getByText('Checking before purchase')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Solid colors' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Touch the grid' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Used phone inspection' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Solid colors' })).toBeVisible()
+})
+
+test('fullscreen denial leaves the display check usable inline', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: undefined })
+  })
+  await openPage(page, '/tests/display/start?pattern=solid-colors')
+  await page.getByRole('button', { name: 'Start check' }).click()
+  await expect(page.getByRole('status').filter({ hasText: /fullscreen was denied or is unavailable/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enter fullscreen' })).toBeVisible()
+})
+
+test('display player keyboard shortcuts do not steal arrows from the note field', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: undefined })
+  })
+  await openPage(page, '/tests/display/start?pattern=solid-colors')
+  await page.getByRole('button', { name: 'Start check' }).click()
+  const progress = page.getByRole('progressbar', { name: 'Pattern sequence' })
+  const slideCount = Number(await progress.getAttribute('aria-valuemax'))
+  for (let slide = 1; slide < slideCount; slide += 1) await page.getByRole('button', { name: 'Next pattern' }).click()
+  await page.getByRole('button', { name: 'Finish check' }).click()
+  await page.getByRole('button', { name: 'I noticed something' }).click()
+  const note = page.getByPlaceholder('What did you see? Keep it brief.')
+  await note.fill('A note with arrows')
+  const lastSlide = await progress.getAttribute('aria-valuenow')
+  await note.press('ArrowLeft')
+  await expect(progress).toHaveAttribute('aria-valuenow', lastSlide ?? '')
+  await expect(note).toHaveValue('A note with arrows')
+})
+
+test('keyboard users can reveal hidden controls and remain within the help dialog', async ({ page }) => {
+  await openPage(page, '/tests/display/start?pattern=solid-colors')
+  await page.getByRole('button', { name: 'Start check' }).click()
+  await page.waitForFunction(() => document.querySelector('.player-top-controls')?.classList.contains('controls-hidden'))
+  const revealControls = page.getByRole('button', { name: 'Show display test controls' })
+  await expect(revealControls).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(revealControls).toBeFocused()
+  await page.keyboard.press('Enter')
+  const fullscreenButton = page.getByRole('button', { name: 'Enter fullscreen' })
+  await expect(fullscreenButton).toBeFocused()
+  await page.getByRole('button', { name: 'Instructions' }).click()
+
+  const helpDialog = page.getByRole('dialog', { name: 'Black' })
+  const closeButton = helpDialog.getByRole('button', { name: 'Close instructions' })
+  await expect(closeButton).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(helpDialog.getByRole('button', { name: 'Back to pattern' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(helpDialog).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Instructions' })).toBeFocused()
+})
+
+test('cached production shell supports a direct route after going offline', async ({ browser }) => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await openPage(page)
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), { timeout: 10_000 })
+  await page.waitForFunction(async () => {
+    const cache = await caches.open('testmydevice-shell-v3')
+    return Boolean(await cache.match('/'))
+  })
+  await context.setOffline(true)
+  await page.goto('/tests')
+  await expect(page.getByRole('heading', { name: 'Choose a device test' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: /you’re offline/i })).toBeVisible()
+  await context.close()
+})

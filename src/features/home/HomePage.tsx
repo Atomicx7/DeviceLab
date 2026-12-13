@@ -1,89 +1,77 @@
-import { useEffect, useState } from 'react'
+import {
+  Activity,
+  ArrowRight,
+  AudioLines,
+  Camera,
+  Hand,
+  Monitor,
+  Smartphone,
+  type LucideIcon,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, FileText, Hand, Magnet, Monitor, Play, ScanLine, Smartphone } from 'lucide-react'
-import { formatDate, reportTitle } from '../../core/report'
-import { listReports } from '../../core/storage'
-import type { InspectionReport } from '../../core/types'
 
-const FULL_CHECK_URL = '/tests/full'
-
-function RecentReport({ report }: { report: InspectionReport }) {
-  return (
-    <section className="home-recent" aria-labelledby="home-recent-title">
-      <div className="home-recent-heading">
-        <span id="home-recent-title">Last result</span>
-        <Link to="/reports">All results <ArrowRight size={15} /></Link>
-      </div>
-      <Link className="home-recent-card" to={`/reports/${report.id}`}>
-        <span className="home-recent-icon"><FileText size={18} /></span>
-        <span className="home-recent-copy"><strong>{reportTitle(report)}</strong><small>{formatDate(report.createdAt, true)}</small></span>
-        <ArrowRight size={17} />
-      </Link>
-    </section>
-  )
-}
+const TEST_CATEGORIES: Array<{ title: string; description: string; to: string; icon: LucideIcon }> = [
+  { title: 'Display', description: 'Colors, gradients and fine detail.', to: '/tests/display', icon: Monitor },
+  { title: 'Touchscreen', description: 'Drawing, grid and multi-touch.', to: '/tests/touch', icon: Hand },
+  { title: 'Audio', description: 'Speaker and microphone.', to: '/tests/device/speaker', icon: AudioLines },
+  { title: 'Camera', description: 'Front and rear camera.', to: '/tests/device/camera', icon: Camera },
+  { title: 'Sensors', description: 'Motion and orientation.', to: '/tests/device/sensors', icon: Activity },
+  { title: 'Device information', description: 'Screen and browser details.', to: '/device', icon: Smartphone },
+]
 
 export function HomePage() {
-  const [recentReport, setRecentReport] = useState<InspectionReport | null>(null)
-
-  useEffect(() => {
-    let active = true
-    void listReports()
-      .then((reports) => { if (active) setRecentReport(reports[0] ?? null) })
-      .catch(() => undefined)
-    return () => { active = false }
-  }, [])
-
   return (
-    <div className="page-stack home-page home-mobile-first">
-      <header className="home-welcome">
-        <span className="home-kicker">TESTMYDEVICE / QUICK START</span>
-        <h1>What would you like to do?</h1>
-        <p>Quick, guided checks. No account needed.</p>
-      </header>
-
-      <section className="home-start-options" aria-label="Choose what to do">
-        <Link className="home-start-card home-start-full" to={FULL_CHECK_URL}>
-          <span className="home-start-icon"><ScanLine size={24} /></span>
-          <span className="home-start-copy"><strong>Run a full check</strong><small>Screen + touch · about 5 min</small></span>
-          <ArrowRight className="home-start-arrow" size={21} />
-        </Link>
-
-        <div className="home-secondary-actions">
-          <Link className="home-start-card" to="/tests">
-            <span className="home-start-icon"><Monitor size={21} /></span>
-            <span className="home-start-copy"><strong>Choose a test</strong><small>Screen or touch</small></span>
-            <ArrowRight className="home-start-arrow" size={19} />
-          </Link>
-          <Link className="home-start-card" to="/play">
-            <span className="home-start-icon"><Play size={21} /></span>
-            <span className="home-start-copy"><strong>Try a game</strong><small>Quick, just-for-fun rounds</small></span>
-            <ArrowRight className="home-start-arrow" size={19} />
-          </Link>
-        </div>
-      </section>
-
-      <Link className="home-device-link" to="/device"><Smartphone size={17} /> Device information <ArrowRight size={15} /></Link>
-
-      <section className="home-pocket-section" aria-labelledby="home-pocket-title">
-        <div className="home-pocket-heading">
-          <div>
-            <span className="home-kicker">OPTIONAL / POCKET LAB</span>
-            <h2 id="home-pocket-title">Explore your phone</h2>
-            <p>Live readings and a magnetic-field game.</p>
+    <div className="page-stack home-landing">
+      <section className="home-product-hero" aria-labelledby="home-product-title">
+        <div className="home-product-copy">
+          <span className="home-product-eyebrow">DEVICE TESTING TOOLKIT</span>
+          <h1 id="home-product-title">Test your device.</h1>
+          <p className="home-product-description">Check your display, touchscreen, speakers, camera and sensors directly from your browser.</p>
+          <div className="home-product-actions">
+            <Link className="home-start-button" to="/tests/full" aria-label="Start diagnostics">
+              <span>Start diagnostics</span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+            <Link className="home-all-tests-link" to="/tests">Browse all tests <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
-          <Link to="/pocket-lab">All tools <ArrowRight size={15} /></Link>
+          <p className="home-product-trust">No app required <i>·</i> Free to use</p>
         </div>
-        <Link className="home-metal-detector-card" to="/play?game=metal-detector">
-          <span className="home-metal-detector-icon"><Magnet size={22} /></span>
-          <span className="home-metal-detector-copy"><small>FEATURED GAME</small><strong>Metal Detector</strong><span>Move near a magnet to see the field reading change. It isn't a reliable way to find metal or objects.</span></span>
-          <ArrowRight size={19} />
+      </section>
+
+      <section className="home-labs-section" aria-labelledby="home-labs-title">
+        <div className="home-labs-heading">
+          <h2 id="home-labs-title">Tests</h2>
+        </div>
+        <div className="home-lab-grid">
+          {TEST_CATEGORIES.map(({ title, description, to, icon: Icon }) => (
+            <Link className="home-lab-card" key={title} to={to} aria-label={`Open ${title}: ${description}`}>
+              <span className="home-lab-icon" aria-hidden="true"><Icon size={19} strokeWidth={1.8} /></span>
+              <span className="home-lab-copy"><strong>{title}</strong><small>{description}</small></span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="home-inspection-section" aria-labelledby="home-inspection-title">
+        <div className="home-inspection-copy">
+          <h2 id="home-inspection-title">Buying a used phone?</h2>
+          <p>Check its screen, touch, camera and other accessible functions before buying.</p>
+          <Link className="button button-primary" to="/tests/inspection/phone">Phone inspection <ArrowRight size={16} aria-hidden="true" /></Link>
+        </div>
+      </section>
+
+      <section className="home-utility-links" aria-label="Reports and more tools">
+        <Link className="home-utility-link" to="/reports">
+          <span className="home-utility-copy"><strong>Reports</strong><small>Results are saved locally.</small></span>
+          <span className="home-utility-action">View saved reports <ArrowRight size={16} aria-hidden="true" /></span>
+        </Link>
+        <Link className="home-utility-link" to="/play">
+          <span className="home-utility-copy"><strong>More tools</strong></span>
+          <span className="home-utility-action">Games and experiments <ArrowRight size={16} aria-hidden="true" /></span>
         </Link>
       </section>
 
-      {recentReport && <RecentReport report={recentReport} />}
-
-      <p className="home-scope-note"><Hand size={14} /> Browser checks show what this page receives; they do not certify hardware.</p>
+      <p className="home-limitation-note">Some tests require manual inspection. Results depend on browser support.</p>
     </div>
   )
 }

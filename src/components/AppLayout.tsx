@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Activity,
   ChevronDown,
+  Ellipsis,
   FileText,
   Gamepad2,
   Hand,
@@ -18,12 +19,13 @@ import {
 } from 'lucide-react'
 import { useTheme } from '../app/ThemeProvider'
 import { useUiSounds } from '../app/UiSoundProvider'
+import { InstallAppButton, OfflineNotice } from './AppAvailability'
 import type { ThemeMode } from '../core/types'
 
 const navigation = [
   { to: '/', label: 'Overview', mobileLabel: 'Home', icon: House, end: true },
-  { to: '/tests/display', label: 'Display lab', mobileLabel: 'Display', icon: Monitor },
-  { to: '/tests/touch', label: 'Touch lab', mobileLabel: 'Touch', icon: Hand },
+  { to: '/tests/display', label: 'Display', mobileLabel: 'Display', icon: Monitor },
+  { to: '/tests/touch', label: 'Touchscreen', mobileLabel: 'Touchscreen', icon: Hand },
   { to: '/pocket-lab', label: 'Pocket lab', mobileLabel: 'Pocket', icon: Mic },
   { to: '/device', label: 'Device info', mobileLabel: 'Device', icon: Activity },
   { to: '/reports', label: 'Reports', mobileLabel: 'Reports', icon: FileText },
@@ -34,6 +36,7 @@ const mobileNavigation = [
   { to: '/tests', label: 'Tests', icon: ScanLine },
   { to: '/play', label: 'Play', icon: Gamepad2 },
   { to: '/reports', label: 'Reports', icon: FileText },
+  { to: '/more', label: 'More', icon: Ellipsis },
 ]
 
 const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -137,7 +140,7 @@ function ThemeMenu() {
             onClick={() => setSoundsEnabled(!soundsEnabled)}
           >
             {soundsEnabled ? <Volume2 size={15} strokeWidth={1.8} /> : <VolumeX size={15} strokeWidth={1.8} />}
-            <span>Button sounds</span>
+            <span className="sound-option-copy"><span>Website and Home demo sounds</span><small>Not a phone speaker or button test.</small></span>
             <span className="theme-option-check">{soundsEnabled ? 'On' : 'Off'}</span>
           </button>
         </div>
@@ -148,6 +151,8 @@ function ThemeMenu() {
 
 function Navigation({ mobile = false }: { mobile?: boolean }) {
   const links = mobile ? mobileNavigation : navigation
+  const { pathname } = useLocation()
+  const moreRouteActive = mobile && (pathname === '/device' || pathname.startsWith('/device/') || pathname === '/pocket-lab' || pathname.startsWith('/pocket-lab/') || pathname === '/support' || pathname.startsWith('/support/'))
   return (
     <nav className={mobile ? 'mobile-nav' : 'desktop-nav'} aria-label={mobile ? 'Mobile navigation' : 'Main navigation'}>
       {links.map(({ to, label, icon: Icon, end }) => (
@@ -155,9 +160,11 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
           key={to}
           to={to}
           end={end}
-          className={({ isActive }) => mobile
-            ? `mobile-nav-link ${isActive ? 'is-active' : ''}`
-            : `desktop-nav-link ${isActive ? 'is-active' : ''}`}
+          aria-current={to === '/more' && moreRouteActive ? 'page' : undefined}
+          className={({ isActive }) => {
+            const active = isActive || (to === '/more' && moreRouteActive)
+            return mobile ? `mobile-nav-link ${active ? 'is-active' : ''}` : `desktop-nav-link ${active ? 'is-active' : ''}`
+          }}
         >
           <Icon size={mobile ? 20 : 16} strokeWidth={1.75} />
           <span>{label}</span>
@@ -170,16 +177,19 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
 export function AppLayout() {
   return (
     <div className="app-frame">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <OfflineNotice />
       <header className="topbar">
         <NavLink to="/" className="brand-link" aria-label="TestMyDevice overview"><Brand /></NavLink>
         <Navigation />
         <div className="topbar-actions">
           <span className="privacy-chip"><ShieldCheck size={15} /><span>Local only</span></span>
+          <InstallAppButton />
           <ThemeMenu />
         </div>
       </header>
 
-      <main className="main-content" id="main-content">
+      <main className="main-content" id="main-content" tabIndex={-1} aria-label="Page content">
         <Outlet />
       </main>
 

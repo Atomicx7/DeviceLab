@@ -14,6 +14,7 @@ function DeviceValue({ label, value, note }: { label: string; value: string | nu
 export function DeviceInfoPage() {
   const [device] = useState<DeviceSnapshot>(() => detectDevice())
   const [copied, setCopied] = useState(false)
+  const [copyError, setCopyError] = useState('')
   const capabilities = getCapabilities(device)
 
   const copySnapshot = async () => {
@@ -25,12 +26,14 @@ export function DeviceInfoPage() {
       `Pixel ratio: ${device.pixelRatio}`,
       `Orientation: ${device.orientation}`,
     ].join('\n')
+    setCopyError('')
     try {
       await navigator.clipboard.writeText(details)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1800)
     } catch {
       setCopied(false)
+      setCopyError('Clipboard access was blocked. You can select and copy the values shown below instead.')
     }
   }
 
@@ -40,6 +43,7 @@ export function DeviceInfoPage() {
         <div><div className="eyebrow">DEVICE DETAILS</div><h1>What this browser reports</h1><p>These values come from browser APIs. Some may be approximate or unavailable.</p></div>
         <button className="button button-outline" onClick={() => void copySnapshot()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy summary'}</button>
       </div>
+      {copyError && <div className="inline-error" role="alert">{copyError}</div>}
 
       <div className="device-info-overview">
         <div className="device-overview-icon"><Smartphone size={25} strokeWidth={1.5} /></div>

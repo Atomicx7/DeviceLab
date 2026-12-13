@@ -22,12 +22,13 @@ export function hasMotionEvent(name: 'DeviceMotionEvent' | 'DeviceOrientationEve
 }
 
 /** Invoke this directly from the user's click handler to preserve browser user activation. */
-export function requestEventPermission(name: 'DeviceMotionEvent' | 'DeviceOrientationEvent'): Promise<boolean> {
-  const candidate = (window as unknown as Record<string, unknown>)[name] as { requestPermission?: () => Promise<string> | string } | undefined
+export function requestEventPermission(name: 'DeviceMotionEvent' | 'DeviceOrientationEvent', absolute = false): Promise<boolean> {
+  const candidate = (window as unknown as Record<string, unknown>)[name] as { requestPermission?: (absolute?: boolean) => Promise<string> | string } | undefined
   if (!candidate) return Promise.resolve(hasMotionEvent(name))
   if (typeof candidate.requestPermission !== 'function') return Promise.resolve(true)
   try {
-    return Promise.resolve(candidate.requestPermission()).then((result) => result === 'granted').catch(() => false)
+    const permission = absolute ? candidate.requestPermission(true) : candidate.requestPermission()
+    return Promise.resolve(permission).then((result) => result === 'granted').catch(() => false)
   } catch {
     return Promise.resolve(false)
   }

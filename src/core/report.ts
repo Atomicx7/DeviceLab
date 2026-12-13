@@ -6,6 +6,8 @@ export function createResult(input: {
   title: string
   category: TestCategory
   status: TestStatus
+  evidenceStatus?: TestResult['evidenceStatus']
+  evidenceSummary?: string
   startedAt: string
   observations: TestObservation[]
   measurements?: Record<string, number | string | boolean>
@@ -37,12 +39,21 @@ export function createReport(results: TestResult[], label?: string): InspectionR
 }
 
 export const STATUS_LABELS: Record<TestStatus, string> = {
-  passed: 'Evidence complete · no issue noticed',
-  attention: 'Worth a closer look',
-  failed: 'Test condition not met',
-  inconclusive: 'Inconclusive',
-  unsupported: 'Not supported',
+  passed: 'User impression · no issue noticed',
+  attention: 'User impression · concern noted',
+  failed: 'Check failed to run',
+  inconclusive: 'Inconclusive · evidence incomplete',
+  unsupported: 'Unsupported',
+  permission_denied: 'Permission denied',
+  skipped: 'Skipped by user',
   not_run: 'Not run',
+}
+
+export function observationLabel(observation: TestObservation): string {
+  if (observation.source === 'browser') return 'BROWSER OBSERVATION'
+  if (observation.kind === 'action') return 'USER ACTION'
+  if (observation.kind === 'note') return 'USER NOTE'
+  return 'YOUR IMPRESSION'
 }
 
 export function formatDate(date: string, includeTime = false): string {

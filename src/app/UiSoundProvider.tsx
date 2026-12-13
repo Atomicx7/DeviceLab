@@ -19,13 +19,12 @@ function getInitialPreference(): boolean {
 
 function isSoundSuppressed(): boolean {
   const path = window.location.pathname
-  const game = new URLSearchParams(window.location.search).get('game')
-  const magneticFieldGame = path === '/play' && (game === 'metal-detector' || game === 'treasure')
   return path === '/pocket-lab'
     || path.startsWith('/pocket-lab/')
     || path === '/tests'
     || path.startsWith('/tests/')
-    || magneticFieldGame
+    || path === '/play'
+    || path.startsWith('/play/')
     || document.body.classList.contains('player-mode')
 }
 

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Info, Mic, MicOff, ShieldCheck, Waves } from 'lucide-react'
 import { clamp, dbfsFromRms, soundSignalCue } from './measurements'
+import type { DeviceTestCapture } from '../tests/deviceTestTypes'
+
+interface SoundMeterPanelProps {
+  checkMode?: boolean
+  onCaptureStart?: () => void
+  onCaptureComplete?: (capture: DeviceTestCapture) => void
+  onCaptureUnavailable?: (capture: DeviceTestCapture) => void
+}
 
 interface AudioRuntime {
   stream: MediaStream
@@ -11,18 +19,26 @@ interface AudioRuntime {
 
 function microphoneErrorMessage(error: unknown): string {
   const name = error instanceof DOMException ? error.name : ''
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Microphone access was denied or blocked. Check this site’s browser permission and try again.'
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Microphone permission was denied or blocked. Check this site’s browser permission and try again.'
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'No microphone is available to this browser.'
   if (name === 'NotReadableError' || name === 'TrackStartError') return 'The microphone is busy or could not be opened.'
   if (error instanceof Error && error.message) return error.message
   return 'The microphone could not be started in this browser.'
 }
 
+function microphoneCaptureStatus(error: unknown): 'incomplete' | 'permission_denied' | 'not_applicable' | 'failed' {
+  const name = error instanceof DOMException ? error.name : ''
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'permission_denied'
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'not_applicable'
+  if (name === 'AbortError') return 'incomplete'
+  return 'failed'
+}
+
 function formatDbfs(value: number): string {
   return `${value.toFixed(0).replace('-', '−')} dBFS`
 }
 
-export function SoundMeterPanel() {
+export function SoundMeterPanel({ checkMode = false, onCaptureStart, onCaptureComplete, onCaptureUnavailable }: SoundMeterPanelProps = {}) {
   const [status, setStatus] = useState<'idle' | 'starting' | 'running' | 'error'>('idle')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -34,6 +50,10 @@ export function SoundMeterPanel() {
   const generationRef = useRef(0)
   const captureActiveRef = useRef(false)
   const mountedRef = useRef(false)
+  const captureStartedAtRef = useRef<string>('')
+  const captureStartedAtMsRef = useRef(0)
+  const peakDbfsRef = useRef(-100)
+  const sampleCountRef = useRef(0)
 
   function closeAudioContext(context: AudioContext | null) {
     if (context && context.state !== 'closed') void context.close().catch(() => undefined)
@@ -59,6 +79,24 @@ export function SoundMeterPanel() {
   }
 
   function stopMicrophone(hidden = false) {
+    const wasRunning = runtimeRef.current !== null
+    const capture: DeviceTestCapture | null = wasRunning && !hidden && checkMode && onCaptureComplete
+      ? {
+          startedAt: captureStartedAtRef.current || new Date().toISOString(),
+          evidenceStatus: 'complete',
+          evidenceSummary: `The browser analyzed ${sampleCountRef.current} live microphone frames over ${Math.max(0, Date.now() - captureStartedAtMsRef.current)} ms; peak relative input was ${peakDbfsRef.current.toFixed(1)} dBFS. Audio itself was not recorded.`,
+          browserObservations: [
+            'The browser returned a microphone stream and Web Audio analyzed it locally in this tab.',
+            `Peak relative input: ${peakDbfsRef.current.toFixed(1)} dBFS across ${sampleCountRef.current} analyzed frames.`,
+            'No audio samples or recording were saved.',
+          ],
+          measurements: {
+            captureDurationMs: Math.max(0, Date.now() - captureStartedAtMsRef.current),
+            peakInputDbfs: Math.round(peakDbfsRef.current * 10) / 10,
+            analysisFrames: sampleCountRef.current,
+          },
+        }
+      : null
     captureActiveRef.current = false
     cancelPendingStart()
     stopRuntime()
@@ -66,7 +104,8 @@ export function SoundMeterPanel() {
     setError('')
     setDbfs(-100)
     setHistory([])
-    setNotice(hidden ? 'Mic stopped when the page was hidden.' : '')
+    setNotice(hidden ? 'Mic stopped when the page was hidden.' : checkMode && wasRunning ? 'Mic stopped. Review and save your microphone result below.' : '')
+    if (capture) onCaptureComplete?.(capture)
   }
 
   useEffect(() => {
@@ -80,6 +119,20 @@ export function SoundMeterPanel() {
       setDbfs(-100)
       setHistory([])
       setNotice('Mic stopped when the page was hidden.')
+      if (checkMode) {
+        const duration = Math.max(0, Date.now() - captureStartedAtMsRef.current)
+        onCaptureUnavailable?.({
+          startedAt: captureStartedAtRef.current || new Date().toISOString(),
+          evidenceStatus: 'incomplete',
+          evidenceSummary: 'Microphone capture was interrupted when the page was hidden. No conclusion can be drawn from the incomplete session.',
+          browserObservations: ['The microphone stream and audio context were stopped when the page was hidden.', 'No audio samples or recording were saved.'],
+          measurements: {
+            captureDurationMs: duration,
+            peakInputDbfs: Math.round(peakDbfsRef.current * 10) / 10,
+            analysisFrames: sampleCountRef.current,
+          },
+        })
+      }
     }
     const stopWhenHidden = () => { if (document.hidden) stopCapture() }
     document.addEventListener('visibilitychange', stopWhenHidden)
@@ -97,22 +150,37 @@ export function SoundMeterPanel() {
   async function startMicrophone() {
     const attempt = ++generationRef.current
     captureActiveRef.current = true
+    captureStartedAtRef.current = new Date().toISOString()
+    captureStartedAtMsRef.current = Date.now()
+    peakDbfsRef.current = -100
+    sampleCountRef.current = 0
+    onCaptureStart?.()
     setError('')
     setNotice('')
     setDbfs(-100)
     setHistory([])
     setStatus('starting')
 
-    if (!window.isSecureContext) {
+    const reportUnavailable = (message: string, unsupported: boolean) => {
       captureActiveRef.current = false
       setStatus('error')
-      setError('Microphone access requires a secure page (HTTPS or localhost).')
+      setError(message)
+      if (checkMode) {
+        onCaptureUnavailable?.({
+          startedAt: captureStartedAtRef.current,
+          evidenceStatus: unsupported ? 'not_applicable' : 'incomplete',
+          evidenceSummary: message,
+          browserObservations: [message, 'No microphone audio was recorded or saved.'],
+        })
+      }
+    }
+
+    if (!window.isSecureContext) {
+      reportUnavailable('Microphone access requires a secure page (HTTPS or localhost).', false)
       return
     }
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
-      captureActiveRef.current = false
-      setStatus('error')
-      setError('Live microphone analysis is not available in this browser.')
+      reportUnavailable('Live microphone analysis is not available in this browser.', true)
       return
     }
 
@@ -170,6 +238,8 @@ export function SoundMeterPanel() {
         let squareSum = 0
         for (const sample of samples) squareSum += sample * sample
         const level = dbfsFromRms(Math.sqrt(squareSum / samples.length))
+        peakDbfsRef.current = Math.max(peakDbfsRef.current, level)
+        sampleCountRef.current += 1
         if (timestamp - lastUiUpdate >= 110) {
           lastUiUpdate = timestamp
           setDbfs(level)
@@ -185,8 +255,17 @@ export function SoundMeterPanel() {
       closeAudioContext(context)
       if (!mountedRef.current || generationRef.current !== attempt) return
       captureActiveRef.current = false
+      const message = microphoneErrorMessage(caught)
       setStatus('error')
-      setError(microphoneErrorMessage(caught))
+      setError(message)
+      if (checkMode) {
+        onCaptureUnavailable?.({
+          startedAt: captureStartedAtRef.current,
+          evidenceStatus: microphoneCaptureStatus(caught),
+          evidenceSummary: message,
+          browserObservations: [message, 'No microphone audio was recorded or saved.'],
+        })
+      }
     }
   }
 
@@ -198,16 +277,16 @@ export function SoundMeterPanel() {
       <div className="pocket-panel-heading sound-panel-heading">
         <div>
           <span className="eyebrow">SOUND</span>
-          <h2 id="sound-panel-title">Live sound meter</h2>
-          <p>Speak softly, then louder. Watch the level move.</p>
+          <h2 id="sound-panel-title">{checkMode ? 'Microphone input check' : 'Live sound meter'}</h2>
+          <p>{checkMode ? 'Speak at a normal distance and watch for the input level to move.' : 'Speak softly, then louder. Watch the level move.'}</p>
         </div>
         <div className="pocket-panel-action">
           {isRunning ? (
-            <button className="button button-outline" type="button" onClick={() => stopMicrophone()}><MicOff size={17} /> Stop mic</button>
+            <button className="button button-outline" type="button" onClick={() => stopMicrophone()}><MicOff size={17} /> {checkMode ? 'Stop & review' : 'Stop mic'}</button>
           ) : status === 'starting' ? (
             <button className="button button-outline" type="button" onClick={() => stopMicrophone()}><MicOff size={17} /> Cancel request</button>
           ) : (
-            <button className="button button-primary" type="button" onClick={() => void startMicrophone()}><Mic size={17} /> Start sound meter</button>
+            <button className="button button-primary" type="button" onClick={() => void startMicrophone()}><Mic size={17} /> {checkMode ? 'Start microphone check' : 'Start sound meter'}</button>
           )}
           {isRunning && <span className="pocket-status is-live">MIC LIVE</span>}
           {status === 'starting' && <span className="pocket-status">STARTING</span>}

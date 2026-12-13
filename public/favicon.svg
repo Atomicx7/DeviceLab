@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <rect width="48" height="48" rx="13" fill="#365df5"/>
-  <g fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="2">
-    <rect x="11" y="11" width="10" height="10" rx="2"/>
-    <rect x="27" y="11" width="10" height="10" rx="2" opacity=".78"/>
-    <rect x="11" y="27" width="10" height="10" rx="2" opacity=".78"/>
-    <rect x="27" y="27" width="10" height="10" rx="2"/>
+  <rect width="48" height="48" rx="10" fill="#211637"/>
+  <g fill="#d8f14f">
+    <rect x="10" y="10" width="11" height="11"/>
+    <rect x="27" y="10" width="11" height="11" opacity=".78"/>
+    <rect x="10" y="27" width="11" height="11" opacity=".78"/>
+    <rect x="27" y="27" width="11" height="11"/>
   </g>
+  <rect x="22" y="10" width="4" height="28" fill="#f5f4dc"/>
+  <rect x="10" y="22" width="28" height="4" fill="#f5f4dc"/>
 </svg>

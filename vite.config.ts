@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-const permissionsPolicy = 'camera=(), microphone=(self), geolocation=(), accelerometer=(self), gyroscope=(self), magnetometer=(self), ambient-light-sensor=(self)'
+const permissionsPolicy = 'camera=(self), microphone=(self), geolocation=(), accelerometer=(self), gyroscope=(self), magnetometer=(self), ambient-light-sensor=(self)'
 
 export default defineConfig({
   plugins: [react()],
