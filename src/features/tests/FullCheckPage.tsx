@@ -294,11 +294,11 @@ export function FullCheckPage() {
         </div>
         {error && <div className="inline-error" role="alert"><Info size={15} />{error}</div>}
 
-        <ol className="smart-check-overview" aria-label="Smart device check steps">
+        <ol className="full-check-steps smart-check-overview" aria-label="Smart device check steps" role="list">
           {SMART_CHECK_STEPS.map((step, index) => {
             const Icon = step.icon
             return <li key={step.id}>
-              <span className="full-check-step-number">{String(index + 1).padStart(2, '0')}</span>
+              <span className="full-check-step-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
               <span className="full-check-step-icon"><Icon size={20} /></span>
               <span className="full-check-step-copy"><strong>{step.title}</strong><small>{step.description}</small></span>
               <span className="full-check-step-time"><Clock3 size={14} /> {step.duration}</span>
@@ -336,13 +336,13 @@ export function FullCheckPage() {
 
       {error && <div className="inline-error" role="alert"><Info size={15} />{error}</div>}
 
-      <ol className="smart-check-step-list" aria-label="Smart device check steps">
+      <ol className="full-check-steps smart-check-step-list" aria-label="Smart device check steps" role="list">
         {SMART_CHECK_STEPS.map((step, index) => {
           const Icon = step.icon
           const result = latestResult(report, step.testId)
           const isActive = index === stepIndex
           return <li key={step.id} className={isActive ? 'is-active' : result ? 'is-recorded' : ''}>
-            <span className="full-check-step-number">{String(index + 1).padStart(2, '0')}</span>
+            <span className="full-check-step-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
             <span className="full-check-step-icon"><Icon size={20} /></span>
             <span className="full-check-step-copy"><strong>{step.title}</strong><small>{result ? STATUS_LABELS[result.status] : step.description}</small></span>
             <span className={`smart-check-step-status ${result ? `status-${result.status.replaceAll('_', '-')}` : 'is-pending'}`}>{result ? STATUS_LABELS[result.status] : 'Not run'}</span>

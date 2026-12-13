@@ -61,6 +61,8 @@ class AppErrorBoundary extends Component<BoundaryProps, BoundaryState> {
 function ScrollReset() {
   const { pathname } = useLocation()
   useEffect(() => {
+    const main = document.getElementById('main-content')
+    if (main && typeof main.scrollTo === 'function') main.scrollTo({ top: 0, behavior: 'auto' })
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [pathname])
   return null

@@ -268,7 +268,7 @@ export function TouchTestPage() {
       const active = document.fullscreenElement === sessionRef.current
       setIsFullscreen(active)
       if (!active && wasFullscreen.current) {
-        setFullscreenNotice('Fullscreen ended. Your exercise is still running inline; use Enter fullscreen to return or finish the exercise.')
+        setFullscreenNotice('Native fullscreen ended. Your exercise stays on its own screen; use Enter fullscreen to retry or finish the exercise.')
       }
       wasFullscreen.current = active
     }
@@ -315,7 +315,7 @@ export function TouchTestPage() {
     const session = sessionRef.current
     if (!session?.requestFullscreen) {
       setIsFullscreen(false)
-      setFullscreenNotice('Fullscreen is unavailable in this browser. The exercise is running inline and remains fully usable.')
+      setFullscreenNotice('Native fullscreen is unavailable. Your exercise stays on its own screen; use the fullscreen control to retry or finish.')
       return false
     }
     try {
@@ -326,7 +326,7 @@ export function TouchTestPage() {
       return true
     } catch {
       setIsFullscreen(false)
-      setFullscreenNotice('Fullscreen was denied. The exercise is running inline and remains fully usable; you can try fullscreen again from the controls.')
+      setFullscreenNotice('Native fullscreen was denied. Your exercise stays on its own screen; you can retry from the fullscreen control.')
       return false
     }
   }
@@ -341,7 +341,7 @@ export function TouchTestPage() {
       await document.exitFullscreen()
       setIsFullscreen(false)
       wasFullscreen.current = false
-      if (showInlineNotice) setFullscreenNotice('The exercise continues inline. Use Enter fullscreen to return or finish the exercise.')
+      if (showInlineNotice) setFullscreenNotice('Native fullscreen ended. Your exercise stays on its own screen; use Enter fullscreen to retry or finish.')
     } catch {
       setFullscreenNotice('The browser could not leave fullscreen. Use Escape or the browser’s fullscreen control to return to the exercise.')
     }
