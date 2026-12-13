@@ -1,4 +1,4 @@
-const CACHE_NAME = 'testmydevice-shell-v2'
+const CACHE_NAME = 'testmydevice-shell-v3'
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -54,6 +54,14 @@ self.addEventListener('install', (event) => {
         }
 
         await Promise.all(entryAssets.map(precacheAsset))
+        await Promise.all(['/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'].map(async (path) => {
+          try {
+            const response = await fetch(path, { cache: 'reload' })
+            if (response.ok) await cache.put(path, response)
+          } catch {
+            // App metadata is optional for the cached test shell.
+          }
+        }))
       }
     } catch {
       // A failed pre-cache must not prevent a later online install.
@@ -67,6 +75,15 @@ self.addEventListener('activate', (event) => {
     const keys = await caches.keys()
     await Promise.all(keys.filter((key) => key.startsWith('testmydevice-') && key !== CACHE_NAME).map((key) => caches.delete(key)))
     await self.clients.claim()
+  })())
+})
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'GET_OFFLINE_STATUS' || !event.ports?.[0]) return
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME)
+    const shellCached = Boolean(await cache.match('/'))
+    event.ports[0].postMessage({ type: 'OFFLINE_STATUS', shellCached })
   })())
 })
 

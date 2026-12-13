@@ -13,11 +13,16 @@ import {
   WandSparkles,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { getNativeSensorConstructor, sensorErrorMessage, type NativeSensor } from '../pocket/sensorApi'
+import { DinoDashGame } from './DinoDashGame'
+import { getNativeSensorConstructor, hasMotionEvent, requestEventPermission, sensorErrorMessage, type NativeSensor } from '../pocket/sensorApi'
 
 const TARGET_SECONDS = 20
 const METAL_DETECTOR_SECONDS = 30
-const METAL_DETECTOR_SIGNAL_THRESHOLD = 12
+const MAGNETOMETER_CALIBRATION_SAMPLES = 5
+const MAGNETOMETER_MIN_THRESHOLD = 4
+const MAGNETOMETER_MAX_THRESHOLD = 10
+const COMPASS_SIGNAL_THRESHOLD_DEGREES = 8
+const SENSOR_START_TIMEOUT_MS = 7000
 const GRID_CELLS = Array.from({ length: 9 }, (_, index) => index)
 const MEMORY_TILES = [
   { name: 'Lime', className: 'memory-tile-lime' },
@@ -29,13 +34,45 @@ const MEMORY_TILES = [
 type TapPhase = 'ready' | 'playing' | 'paused' | 'done'
 type MemoryPhase = 'ready' | 'showing' | 'input' | 'paused' | 'won' | 'over'
 type MetalDetectorPhase = 'ready' | 'starting' | 'playing' | 'done' | 'error'
-type GameId = 'metal-detector' | 'star-catch' | 'pattern-memory'
+type GameId = 'metal-detector' | 'star-catch' | 'pattern-memory' | 'dino-dash'
 type FieldVector = { x: number; y: number; z: number }
 
 interface MagnetometerLease {
   sensor: NativeSensor
   onReading: EventListener
   onError: EventListener
+}
+
+type MetalDetectorMode = 'magnetometer' | 'compass'
+
+function normalizeHeading(heading: number): number {
+  return ((heading % 360) + 360) % 360
+}
+
+function compassHeadingFromEvent(event: Event): number | null {
+  const orientation = event as DeviceOrientationEvent & { webkitCompassHeading?: number }
+  if (typeof orientation.webkitCompassHeading === 'number' && Number.isFinite(orientation.webkitCompassHeading)) {
+    return normalizeHeading(orientation.webkitCompassHeading)
+  }
+  if (orientation.absolute && typeof orientation.alpha === 'number' && Number.isFinite(orientation.alpha)) {
+    return normalizeHeading(orientation.alpha)
+  }
+  return null
+}
+
+function headingDifference(current: number, baseline: number): number {
+  const signedDifference = ((current - baseline + 540) % 360) - 180
+  return Math.abs(signedDifference)
+}
+
+function averageField(samples: FieldVector[]): FieldVector {
+  const total = samples.reduce((sum, sample) => ({ x: sum.x + sample.x, y: sum.y + sample.y, z: sum.z + sample.z }), { x: 0, y: 0, z: 0 })
+  return { x: total.x / samples.length, y: total.y / samples.length, z: total.z / samples.length }
+}
+
+function fieldNoiseThreshold(samples: FieldVector[], baseline: FieldVector): number {
+  const averageDeviation = samples.reduce((sum, sample) => sum + Math.hypot(sample.x - baseline.x, sample.y - baseline.y, sample.z - baseline.z), 0) / samples.length
+  return Math.max(MAGNETOMETER_MIN_THRESHOLD, Math.min(MAGNETOMETER_MAX_THRESHOLD, averageDeviation * 3))
 }
 
 function nextCell(current: number): number {
@@ -49,35 +86,180 @@ function fieldAxis(sensor: NativeSensor, axis: 'x' | 'y' | 'z'): number | null {
 }
 
 function magnetometerStartError(error: unknown): string {
-  if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) return 'Magnetometer access was blocked.'
+  if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) return 'Magnetometer access was blocked. Check browser permissions and try again.'
   if (error instanceof Error && error.message) return error.message
   return 'The magnetometer could not be started.'
 }
 
 function MetalDetectorGame({ onBack }: { onBack: () => void }) {
   const magnetometerAvailable = Boolean(getNativeSensorConstructor('Magnetometer'))
+  const compassAvailable = hasMotionEvent('DeviceOrientationEvent')
+  const sensorAvailable = magnetometerAvailable || compassAvailable
+  const initialMode: MetalDetectorMode | null = magnetometerAvailable ? 'magnetometer' : compassAvailable ? 'compass' : null
   const [phase, setPhase] = useState<MetalDetectorPhase>('ready')
+  const [mode, setMode] = useState<MetalDetectorMode | null>(initialMode)
   const [timeLeft, setTimeLeft] = useState(METAL_DETECTOR_SECONDS)
   const [pings, setPings] = useState(0)
-  const [fieldChange, setFieldChange] = useState(0)
+  const [signalChange, setSignalChange] = useState(0)
   const [peakChange, setPeakChange] = useState(0)
-  const [message, setMessage] = useState('Start the game, then move your phone near a small magnet.')
+  const [message, setMessage] = useState(() => magnetometerAvailable
+    ? 'Hold your phone still, then move a small magnet near it.'
+    : compassAvailable
+      ? 'Compass mode is available. Keep the phone level and still.'
+      : 'This browser does not expose a sensor reading for the game.')
   const [error, setError] = useState('')
   const leaseRef = useRef<MagnetometerLease | null>(null)
-  const baselineRef = useRef<FieldVector | null>(null)
+  const compassListenerRef = useRef<EventListener | null>(null)
+  const fieldBaselineRef = useRef<FieldVector | null>(null)
+  const compassBaselineRef = useRef<number | null>(null)
+  const calibrationSamplesRef = useRef<FieldVector[]>([])
+  const signalThresholdRef = useRef(MAGNETOMETER_MIN_THRESHOLD)
+  const startupTimeoutRef = useRef<number | undefined>(undefined)
   const wasHotRef = useRef(false)
   const lastPingAtRef = useRef(0)
   const runningRef = useRef(false)
   const mountedRef = useRef(false)
 
+  function clearStartupTimeout() {
+    if (startupTimeoutRef.current !== undefined) window.clearTimeout(startupTimeoutRef.current)
+    startupTimeoutRef.current = undefined
+  }
+
   function stopSensor() {
     runningRef.current = false
+    clearStartupTimeout()
     const lease = leaseRef.current
     leaseRef.current = null
-    if (!lease) return
-    lease.sensor.removeEventListener('reading', lease.onReading)
-    lease.sensor.removeEventListener('error', lease.onError)
-    try { lease.sensor.stop() } catch { /* The sensor may already be stopped. */ }
+    if (lease) {
+      lease.sensor.removeEventListener('reading', lease.onReading)
+      lease.sensor.removeEventListener('error', lease.onError)
+      try { lease.sensor.stop() } catch { /* The sensor may already be stopped. */ }
+    }
+    if (compassListenerRef.current) {
+      window.removeEventListener('deviceorientation', compassListenerRef.current)
+      window.removeEventListener('deviceorientationabsolute', compassListenerRef.current)
+      compassListenerRef.current = null
+    }
+  }
+
+  function failToStart(messageText: string) {
+    stopSensor()
+    setError(messageText)
+    setPhase('error')
+    setMessage("The check couldn't start. See the message below, then try again.")
+  }
+
+  function waitForFirstReading(sensorMode: MetalDetectorMode) {
+    clearStartupTimeout()
+    startupTimeoutRef.current = window.setTimeout(() => {
+      if (!runningRef.current) return
+      const hasBaseline = sensorMode === 'magnetometer'
+        ? fieldBaselineRef.current !== null
+        : compassBaselineRef.current !== null
+      if (hasBaseline) return
+      failToStart(sensorMode === 'magnetometer'
+        ? 'The magnetic sensor did not provide enough readings to calibrate. Check sensor access and try again.'
+        : 'No compass heading was received. Allow orientation access and hold the phone level.')
+    }, SENSOR_START_TIMEOUT_MS)
+  }
+
+  function recordSignalChange(change: number, threshold: number, sensorMode: MetalDetectorMode) {
+    setSignalChange(change)
+    setPeakChange((peak) => Math.max(peak, change))
+    if (change < threshold * 0.55) wasHotRef.current = false
+    else if (change >= threshold && !wasHotRef.current) {
+      wasHotRef.current = true
+      const now = performance.now()
+      if (now - lastPingAtRef.current >= 900) {
+        lastPingAtRef.current = now
+        setPings((count) => count + 1)
+        setMessage(sensorMode === 'compass'
+          ? 'Compass heading changed. Keep the phone still as you move the magnet.'
+          : 'Magnetic field changed. Keep moving the magnet.')
+      }
+    }
+  }
+
+  function startMagnetometer() {
+    const Magnetometer = getNativeSensorConstructor('Magnetometer')
+    if (!Magnetometer) {
+      failToStart('The magnetic sensor is no longer available in this browser.')
+      return
+    }
+
+    try {
+      const sensor = new Magnetometer({ frequency: 10 })
+      const onReading: EventListener = () => {
+        if (!runningRef.current) return
+        const x = fieldAxis(sensor, 'x')
+        const y = fieldAxis(sensor, 'y')
+        const z = fieldAxis(sensor, 'z')
+        if (x === null || y === null || z === null) return
+        const sample = { x, y, z }
+
+        if (!fieldBaselineRef.current) {
+          calibrationSamplesRef.current.push(sample)
+          const samples = calibrationSamplesRef.current
+          setMessage(`Hold still while the sensor settles (${samples.length}/${MAGNETOMETER_CALIBRATION_SAMPLES}).`)
+          if (samples.length < MAGNETOMETER_CALIBRATION_SAMPLES) return
+          const baseline = averageField(samples)
+          fieldBaselineRef.current = baseline
+          signalThresholdRef.current = fieldNoiseThreshold(samples, baseline)
+          clearStartupTimeout()
+          setSignalChange(0)
+          setPhase('playing')
+          setMessage('Ready. Move the magnet slowly near the phone.')
+          return
+        }
+
+        const baseline = fieldBaselineRef.current
+        const change = Math.hypot(sample.x - baseline.x, sample.y - baseline.y, sample.z - baseline.z)
+        recordSignalChange(change, signalThresholdRef.current, 'magnetometer')
+      }
+      const onError: EventListener = (event) => {
+        if (!mountedRef.current) return
+        failToStart(sensorErrorMessage(event))
+      }
+      const lease = { sensor, onReading, onError }
+      leaseRef.current = lease
+      sensor.addEventListener('reading', onReading)
+      sensor.addEventListener('error', onError)
+      sensor.start()
+      if (runningRef.current) waitForFirstReading('magnetometer')
+    } catch (caught) {
+      failToStart(magnetometerStartError(caught))
+    }
+  }
+
+  async function startCompassMode() {
+    setMode('compass')
+    setMessage('Allow compass access if asked. Keep the phone level and still.')
+    const granted = await requestEventPermission('DeviceOrientationEvent', true)
+    if (!mountedRef.current || !runningRef.current) return
+    if (!granted) {
+      failToStart('Compass access was blocked. Allow motion and orientation access in browser settings.')
+      return
+    }
+
+    const onReading: EventListener = (event) => {
+      if (!runningRef.current) return
+      const heading = compassHeadingFromEvent(event)
+      if (heading === null) return
+      if (compassBaselineRef.current === null) {
+        compassBaselineRef.current = heading
+        clearStartupTimeout()
+        setSignalChange(0)
+        setPhase('playing')
+        setMessage('Ready. Keep the phone still and move the magnet near it.')
+        return
+      }
+      const change = headingDifference(heading, compassBaselineRef.current)
+      recordSignalChange(change, COMPASS_SIGNAL_THRESHOLD_DEGREES, 'compass')
+    }
+    compassListenerRef.current = onReading
+    window.addEventListener('deviceorientation', onReading)
+    window.addEventListener('deviceorientationabsolute', onReading)
+    waitForFirstReading('compass')
   }
 
   useEffect(() => {
@@ -86,13 +268,13 @@ function MetalDetectorGame({ onBack }: { onBack: () => void }) {
       if (!document.hidden || !runningRef.current) return
       stopSensor()
       setPhase('ready')
-      setMessage('Metal Detector stopped when the page was hidden. Start again to play.')
+      setMessage('The game stopped when you left the page. Start again to play.')
     }
     const stopOnPageHide = () => {
       if (!runningRef.current) return
       stopSensor()
       setPhase('ready')
-      setMessage('Metal Detector stopped when you left the page.')
+      setMessage('The game stopped when you left the page. Start again to play.')
     }
     document.addEventListener('visibilitychange', stopWhenHidden)
     window.addEventListener('pagehide', stopOnPageHide)
@@ -114,134 +296,101 @@ function MetalDetectorGame({ onBack }: { onBack: () => void }) {
     if (phase !== 'playing' || timeLeft > 0) return
     stopSensor()
     setPhase('done')
-    setMessage(pings ? `Time's up. You got ${pings} ${pings === 1 ? 'ping' : 'pings'}.` : "Time's up. Move the phone slowly near a magnet and try again.")
+    setMessage(pings
+      ? `Time's up. You got ${pings} ${pings === 1 ? 'ping' : 'pings'}.`
+      : "Time's up. Move the magnet slowly near the phone and try again.")
   }, [phase, timeLeft, pings])
 
-  function startOrStop() {
+  function startOrStop(preferredMode?: MetalDetectorMode) {
     if (runningRef.current) {
       stopSensor()
       setPhase('ready')
-      setMessage('Metal Detector stopped. Start again when you are ready.')
+      setMessage('Game stopped. Start again when you are ready.')
       return
     }
 
-    const Magnetometer = getNativeSensorConstructor('Magnetometer')
     if (!window.isSecureContext) {
-      setError('Sensor access needs a secure connection (HTTPS).')
+      setError('Sensor access needs a secure connection, such as HTTPS or localhost.')
       setPhase('error')
       return
     }
-    if (!Magnetometer) {
-      setError('This browser does not expose a magnetometer.')
+    const Magnetometer = getNativeSensorConstructor('Magnetometer')
+    const canUseCompass = hasMotionEvent('DeviceOrientationEvent')
+    const selectedMode = preferredMode ?? (Magnetometer ? 'magnetometer' : canUseCompass ? 'compass' : null)
+    if (!selectedMode || (selectedMode === 'magnetometer' && !Magnetometer) || (selectedMode === 'compass' && !canUseCompass)) {
+      setError('This browser does not expose the selected sensor reading.')
       setPhase('error')
       return
     }
 
     setError('')
     setPhase('starting')
+    setMode(selectedMode)
     setTimeLeft(METAL_DETECTOR_SECONDS)
     setPings(0)
-    setFieldChange(0)
+    setSignalChange(0)
     setPeakChange(0)
-    setMessage('Hold still for a moment.')
-    baselineRef.current = null
+    setMessage(selectedMode === 'magnetometer' ? 'Hold still while the sensor settles.' : 'Allow compass access if asked. Keep the phone level and still.')
+    fieldBaselineRef.current = null
+    compassBaselineRef.current = null
+    calibrationSamplesRef.current = []
+    signalThresholdRef.current = MAGNETOMETER_MIN_THRESHOLD
     wasHotRef.current = false
     lastPingAtRef.current = Number.NEGATIVE_INFINITY
     runningRef.current = true
 
-    try {
-      const sensor = new Magnetometer({ frequency: 10 })
-      const onReading: EventListener = () => {
-        if (!runningRef.current) return
-        const x = fieldAxis(sensor, 'x')
-        const y = fieldAxis(sensor, 'y')
-        const z = fieldAxis(sensor, 'z')
-        if (x === null || y === null || z === null) return
-        const sample = { x, y, z }
-        const baseline = baselineRef.current
-        if (!baseline) {
-          baselineRef.current = sample
-          setFieldChange(0)
-          setPhase('playing')
-          setMessage('Ready. Move the phone near the magnet.')
-          return
-        }
-
-        const change = Math.hypot(x - baseline.x, y - baseline.y, z - baseline.z)
-        setFieldChange(change)
-        setPeakChange((peak) => Math.max(peak, change))
-        if (change < METAL_DETECTOR_SIGNAL_THRESHOLD * 0.6) wasHotRef.current = false
-        else if (change >= METAL_DETECTOR_SIGNAL_THRESHOLD && !wasHotRef.current) {
-          wasHotRef.current = true
-          const now = performance.now()
-          if (now - lastPingAtRef.current >= 900) {
-            lastPingAtRef.current = now
-            setPings((count) => count + 1)
-            setMessage('Field change detected. Keep moving the phone.')
-          }
-        }
-      }
-      const onError: EventListener = (event) => {
-        if (!mountedRef.current) return
-        stopSensor()
-        setError(sensorErrorMessage(event))
-        setPhase('error')
-        setMessage('Sensor stopped. Check browser access and try again.')
-      }
-      const lease = { sensor, onReading, onError }
-      leaseRef.current = lease
-      sensor.addEventListener('reading', onReading)
-      sensor.addEventListener('error', onError)
-      sensor.start()
-    } catch (caught) {
-      stopSensor()
-      setError(magnetometerStartError(caught))
-      setPhase('error')
-      setMessage('Sensor could not start. Try again or choose another game.')
-    }
+    if (selectedMode === 'magnetometer') startMagnetometer()
+    else void startCompassMode()
   }
 
   const active = phase === 'starting' || phase === 'playing'
-  const signalWidth = Math.min(100, fieldChange / 36 * 100)
+  const displayMode = mode ?? initialMode
+  const measurementName = displayMode === 'compass' ? 'Compass heading' : 'Magnetic field'
+  const unit = displayMode === 'compass' ? '°' : ' µT'
+  const maxChange = displayMode === 'compass' ? 180 : 36
+  const formatSignal = (value: number) => `${value.toFixed(1)}${unit}`
+  const signalWidth = Math.min(100, signalChange / maxChange * 100)
 
   return (
     <section className="arcade-game metal-detector-game" aria-labelledby="metal-detector-title">
       <button className="arcade-back" type="button" onClick={onBack}><ArrowLeft size={17} /> All games</button>
       <header className="arcade-game-heading">
         <span className="arcade-game-mark"><Magnet size={20} /></span>
-        <div><span className="home-kicker">30-SECOND GAME</span><h2 id="metal-detector-title">Metal Detector</h2><p>Move your phone near a magnet to see the field reading change.</p></div>
+        <div><span className="home-kicker">30-SECOND GAME</span><h2 id="metal-detector-title">Metal Detector</h2><p>Hold your phone still and move a small magnet nearby.</p></div>
       </header>
 
+      {compassAvailable && (displayMode === 'compass' || (phase === 'error' && mode !== 'compass' && window.isSecureContext)) && <p className="metal-detector-fallback-note">Compass mode shows heading changes in degrees, not field strength. Turning the phone also changes the reading.</p>}
+      {!sensorAvailable && <p className="metal-detector-unavailable">This browser does not expose magnetometer or compass readings for this game. Try a browser with sensor support over HTTPS.</p>}
+
+      <div className="arcade-game-actions">
+        <button className={`button ${active ? 'button-outline' : 'button-primary'} button-large`} type="button" onClick={() => startOrStop()} disabled={!sensorAvailable && !active}>
+          <Magnet size={17} />{phase === 'playing' ? 'Stop game' : phase === 'starting' ? 'Cancel' : phase === 'done' ? 'Play again' : phase === 'error' ? 'Try again' : 'Start game'}
+        </button>
+      </div>
+      <p className="arcade-live-message" role="status">{message}</p>
+      {error && <p className="metal-detector-error" role="alert">{error}</p>}
+      {phase === 'error' && compassAvailable && window.isSecureContext && <div className="arcade-game-actions metal-detector-fallback-actions"><button className="button button-outline button-large" type="button" onClick={() => startOrStop('compass')}>Try compass mode <ArrowRight size={17} /></button></div>}
+
       <div className="metal-detector-board">
-        <div className={`metal-detector-radar ${active ? 'is-active' : ''}`} role="img" aria-label={active ? `Relative magnetic-field change ${fieldChange.toFixed(1)} microteslas` : 'Magnetic-field game is off'}>
-          <i style={{ transform: `translate(-50%, -50%) scale(${0.7 + Math.min(0.6, fieldChange / 40)})` }} />
-          <span>FIELD</span>
+        <div className={`metal-detector-radar ${active ? 'is-active' : ''}`} role="img" aria-label={active ? `${measurementName} change ${formatSignal(signalChange)}` : `${measurementName} game is off`}>
+          <i style={{ transform: `translate(-50%, -50%) scale(${0.7 + Math.min(0.6, signalChange / maxChange)})` }} />
+          <span>{displayMode === 'compass' ? 'COMPASS' : 'FIELD'}</span>
         </div>
         <div className="metal-detector-stats">
           <div><span>TIME</span><strong>{timeLeft}s</strong></div>
-          <div><span>FIELD PINGS</span><strong>{pings}</strong></div>
-          <div><span>LARGEST CHANGE</span><strong>{peakChange.toFixed(1)} µT</strong></div>
+          <div><span>PINGS</span><strong>{pings}</strong></div>
+          <div><span>LARGEST CHANGE</span><strong>{formatSignal(peakChange)}</strong></div>
         </div>
       </div>
 
       <div className="metal-detector-meter">
-        <div className="metal-detector-meter-label"><span>Change from start</span><strong>{active ? `${fieldChange.toFixed(1)} µT` : '—'}</strong></div>
-        <div className="metal-detector-meter-track" role="meter" aria-label="Magnetic-field change from the starting reading" aria-valuemin={0} aria-valuemax={36} aria-valuenow={Math.min(36, fieldChange)}>
+        <div className="metal-detector-meter-label"><span>{measurementName} change from start</span><strong>{active ? formatSignal(signalChange) : '—'}</strong></div>
+        <div className="metal-detector-meter-track" role="meter" aria-label={`${measurementName} change from the starting reading`} aria-valuemin={0} aria-valuemax={maxChange} aria-valuenow={Math.min(maxChange, signalChange)}>
           <i style={{ width: `${signalWidth}%` }} />
         </div>
       </div>
 
-      <p className="arcade-live-message" role="status">{message}</p>
-      {error && <p className="metal-detector-error" role="alert">{error}</p>}
-      {!magnetometerAvailable && <p className="metal-detector-unavailable">The magnetic-field sensor isn't available on this phone or browser.</p>}
-
-      <div className="arcade-game-actions">
-        <button className={`button ${active ? 'button-outline' : 'button-primary'} button-large`} type="button" onClick={startOrStop} disabled={!magnetometerAvailable && !active}>
-          <Magnet size={17} />{phase === 'playing' ? 'Stop game' : phase === 'starting' ? 'Cancel' : phase === 'done' ? 'Play again' : 'Start game'}
-        </button>
-      </div>
-
-      <p className="metal-detector-limit">This game shows relative magnetic-field changes. It cannot detect or locate metal. Do not use it to check for utilities or choose where to drill.</p>
+      <p className="metal-detector-limit">This is a sensor game, not a reliable metal detector. It cannot locate metal or objects. Phone movement and nearby magnets can affect the reading. Do not use it to check for utilities or choose where to drill.</p>
     </section>
   )
 }
@@ -475,6 +624,18 @@ export function ArcadePage() {
   if (selectedGame === 'metal-detector' || selectedGame === 'treasure') return <div className="page-stack arcade-page"><MetalDetectorGame onBack={backToGames} /></div>
   if (selectedGame === 'star-catch') return <div className="page-stack arcade-page"><StarCatchGame onBack={backToGames} /></div>
   if (selectedGame === 'pattern-memory') return <div className="page-stack arcade-page"><PatternMemoryGame onBack={backToGames} /></div>
+  if (selectedGame === 'dino-dash') return (
+    <div className="page-stack arcade-page">
+      <section className="arcade-game arcade-dino-detail" aria-labelledby="dino-dash-title">
+        <button className="arcade-back" type="button" onClick={backToGames}><ArrowLeft size={17} /> All games</button>
+        <header className="arcade-game-heading">
+          <span className="arcade-game-mark"><Gamepad2 size={20} /></span>
+          <div><span className="home-kicker">OPTIONAL / QUICK GAME</span><h2 id="dino-dash-title">Dino Dash</h2><p>Time each jump as the cactus approaches. This arcade game does not test device hardware.</p></div>
+        </header>
+        <DinoDashGame />
+      </section>
+    </div>
+  )
 
   return (
     <div className="page-stack arcade-page">
@@ -502,6 +663,11 @@ export function ArcadePage() {
           <span className="arcade-card-art"><WandSparkles size={27} /></span>
           <span className="arcade-card-copy"><strong>Color Memory</strong><small>Watch the colors, then repeat them in order.</small></span>
           <span className="arcade-card-go"><Gamepad2 size={14} /> 1–2 min <ArrowRight size={17} /></span>
+        </button>
+        <button className="arcade-game-card arcade-game-card-dino" type="button" onClick={() => openGame('dino-dash')}>
+          <span className="arcade-card-art"><Gamepad2 size={27} /></span>
+          <span className="arcade-card-copy"><strong>Dino Dash</strong><small>Time your jumps to clear the cactus. A quick arcade extra, not a device check.</small></span>
+          <span className="arcade-card-go"><ArrowRight size={17} /></span>
         </button>
       </section>
     </div>

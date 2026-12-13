@@ -3,7 +3,6 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUpRight,
   Check,
   CircleHelp,
   Expand,
@@ -27,8 +26,6 @@ import {
   GRID_COLUMNS,
   GRID_ROWS,
   GRID_TOTAL,
-  MIN_DRAWING_DISTANCE_CSS_PX,
-  MIN_DRAWING_POINTS,
   MIN_DRAWING_STROKES,
   edgeZonesAt,
   formatCellNumber,
@@ -86,32 +83,32 @@ interface PointerCounts {
 }
 
 export const TOUCH_TESTS: ExerciseDefinition[] = [
-  { id: 'drawing', title: 'Draw a path', eyebrow: 'TRACE / 01', description: 'Complete three strokes; compare the received trace with your movement.', duration: 'About 30 sec', icon: Move },
-  { id: 'grid', title: 'Touch the grid', eyebrow: 'COVERAGE / 02', description: 'Reach all 20 cells. Untouched areas remain visible.', duration: 'About 1 min', icon: Grid3X3 },
-  { id: 'edges', title: 'Trace the edges', eyebrow: 'PERIMETER / 03', description: 'Reach four edge bands and four corner zones.', duration: 'About 45 sec', icon: ScanLine },
-  { id: 'multitouch', title: 'Use two fingers', eyebrow: 'SIMULTANEOUS / 04', description: 'Hold two touch points down together; the browser reports pointer IDs.', duration: 'About 20 sec', icon: Fingerprint },
+  { id: 'drawing', title: 'Draw a path', eyebrow: 'TRACE / 01', description: 'Draw three long lines with your finger.', duration: 'About 30 sec', icon: Move },
+  { id: 'grid', title: 'Touch the grid', eyebrow: 'COVERAGE / 02', description: 'Touch all 20 squares with your finger.', duration: 'About 1 min', icon: Grid3X3 },
+  { id: 'edges', title: 'Check the edges', eyebrow: 'PERIMETER / 03', description: 'Touch each side and corner of the screen.', duration: 'About 45 sec', icon: ScanLine },
+  { id: 'multitouch', title: 'Use two fingers', eyebrow: 'SIMULTANEOUS / 04', description: 'Place two fingers on the screen at once.', duration: 'About 20 sec', icon: Fingerprint },
 ]
 
 const TOUCH_COPY: Record<TouchExerciseId, { intro: string; task: string; limitation: string }> = {
   drawing: {
-    intro: 'Draw three separate strokes across the surface. Keep each stroke down as you move, then lift before starting the next.',
-    task: `Evidence check: ${MIN_DRAWING_STROKES} completed strokes, at least ${MIN_DRAWING_POINTS} sampled points, and ${MIN_DRAWING_DISTANCE_CSS_PX} CSS px of combined path.` ,
-    limitation: 'The visible line contains the pointer samples this browser received. Distance is an estimate in CSS pixels, not physical movement or latency.',
+    intro: 'Draw three long lines with one finger. Lift between lines.',
+    task: 'Keep your finger on the screen as you draw each line.',
+    limitation: 'The trace shows touch points the browser received. It does not measure response time or confirm hardware condition.',
   },
   grid: {
-    intro: 'Tap each of the 20 cells, or move across them while keeping a pointer down. A red stamp means the browser received pointer input there.',
-    task: 'Evidence check: pointer input received in all 20 cells. Keyboard activation is counted and labeled separately; it does not count as touch coverage.',
-    limitation: 'Cell marks describe input in this browser layout. They do not certify physical glass locations, touch latency, or screen condition.',
+    intro: 'Touch every square with your finger.',
+    task: 'Touch all 20 squares, one at a time or in a sweep.',
+    limitation: 'This records where the browser received touch input. It does not measure touch delay or certify the screen.',
   },
   edges: {
-    intro: 'Trace each of the four edge bands, then touch all four corner zones. A tap or a pointer move can mark a zone.',
-    task: 'Evidence check: pointer input received in all four edge bands and all four corners. Keyboard marks, if used, are kept separate.',
-    limitation: 'The zones are bands inside this browser test area and may not line up with the physical edge of the glass.',
+    intro: 'Trace the border with one finger, then touch each corner.',
+    task: 'Reach all four sides and all four corners with your finger.',
+    limitation: 'The targets sit inside the browser test area and may not match the exact edge of the glass.',
   },
   multitouch: {
-    intro: 'Place two fingers on the surface at the same time, move them separately, then lift. Keep both down long enough for the browser to report them together.',
-    task: 'Evidence check: two distinct pointers with pointerType “touch” must be active at the same time. A one-pointer run remains inconclusive.',
-    limitation: 'This records simultaneous Pointer Events exposed by the browser. It does not reveal a device’s hardware touch limit or diagnose a screen.',
+    intro: 'Place two fingers down at once. Move them separately, then lift.',
+    task: 'Keep both fingers on the screen together. A mouse, pen, or keyboard cannot complete this check.',
+    limitation: 'This reports simultaneous touch events from the browser. It cannot tell the phone’s maximum hardware touch count.',
   },
 }
 
@@ -133,8 +130,8 @@ function PageIntro({ title, kicker, description, aside }: { title: string; kicke
 }
 
 function zoneButtonLabel(zone: EdgeZoneId, pointerZones: Set<EdgeZoneId>, keyboardZones: Set<EdgeZoneId>): string {
-  if (pointerZones.has(zone)) return `${EDGE_ZONE_LABELS[zone]}, pointer input received`
-  if (keyboardZones.has(zone)) return `${EDGE_ZONE_LABELS[zone]}, keyboard marked; pointer input not received`
+  if (pointerZones.has(zone)) return `${EDGE_ZONE_LABELS[zone]}, touch input received`
+  if (keyboardZones.has(zone)) return `${EDGE_ZONE_LABELS[zone]}, keyboard marked; touch input not received`
   return `${EDGE_ZONE_LABELS[zone]}, not reached`
 }
 
@@ -143,29 +140,26 @@ export function TouchLabPage() {
   return (
     <div className="page-stack touch-lab-page">
       <PageIntro
-        kicker="INPUT SAMPLER / 04 EXERCISES"
-        title="Touch exercises"
-        description="Run a defined task, see what this browser received, and save your own impression separately."
-        aside={<div className="touch-index-stamp"><span>LOCAL</span><strong>01—04</strong><small>NO DIAGNOSIS</small></div>}
+        kicker="TOUCHSCREEN / 4 TESTS"
+        title="Touchscreen tests"
+        description="Try a few simple checks with your finger. See which touches the browser receives."
+        aside={<div className="touch-index-stamp"><span>LOCAL</span><strong>4 TESTS</strong><small>NO DIAGNOSIS</small></div>}
       />
       <div className="touch-exercise-list" aria-label="Touch exercises">
-        {TOUCH_TESTS.map((test, index) => {
-          const Icon = test.icon
-          return (
-            <button className="touch-exercise-row" key={test.id} type="button" onClick={() => navigate(`/tests/touch/${test.id}`)}>
-              <span className="touch-exercise-index">0{index + 1}</span>
-              <span className="touch-exercise-content">
-                <span className="eyebrow">{test.eyebrow}</span>
-                <strong>{test.title}</strong>
-                <span>{test.description}</span>
-              </span>
-              <span className="touch-exercise-duration"><Timer size={15} />{test.duration}</span>
-              <span className="touch-exercise-launch"><Icon size={19} /><ArrowUpRight size={16} /></span>
-            </button>
-          )
-        })}
+        {TOUCH_TESTS.map((test, index) => (
+          <button className="touch-exercise-row" key={test.id} type="button" onClick={() => navigate(`/tests/touch/${test.id}`)}>
+            <span className="touch-exercise-index">0{index + 1}</span>
+            <span className="touch-exercise-content">
+              <span className="eyebrow">{test.eyebrow}</span>
+              <strong>{test.title}</strong>
+              <span>{test.description}</span>
+            </span>
+            <span className="touch-exercise-duration"><Timer size={15} />{test.duration}</span>
+            <span className="touch-exercise-launch"><span>Start</span><ArrowRight size={16} /></span>
+          </button>
+        ))}
       </div>
-      <div className="touch-note"><CircleHelp size={18} /><p>These checks record browser events and your own notes. They do not measure latency, establish hardware limits, or diagnose a device.</p></div>
+      <div className="touch-note"><CircleHelp size={18} /><p>These checks show the touches your browser receives. They can’t measure response time or diagnose hardware.</p></div>
     </div>
   )
 }
@@ -204,7 +198,7 @@ function ObservationPrompt({
       <button type="button" aria-pressed={choice === 'unsure'} className={`observation-choice ${choice === 'unsure' ? 'is-selected' : ''}`} onClick={() => setChoice('unsure')}><span className="choice-symbol choice-symbol-unsure">?</span><span>Not sure</span></button>
     </div>
     {choice === 'issue' && <label className="field-label touch-note-label">Add a note <span className="optional-label">Optional</span><textarea rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="What felt unusual?" /></label>}
-    {previewStatus && <div className="touch-status-preview" role="status"><span className={`status-pill status-${previewStatus}`}><i />{previewStatus === 'passed' ? 'Evidence complete · no issue noticed' : previewStatus === 'attention' ? 'User reported a concern' : 'Inconclusive'}</span><span>{previewStatus === 'inconclusive' ? 'The saved status reflects the incomplete evidence or uncertainty.' : previewStatus === 'attention' ? 'Your report will retain your concern separately from the browser evidence.' : 'Evidence met the task criteria and you reported no issue.'}</span></div>}
+    {previewStatus && <div className="touch-status-preview" role="status"><span className={`status-pill status-${previewStatus}`}><i />{previewStatus === 'passed' ? 'Your impression · no issue noticed' : previewStatus === 'attention' ? 'Your impression · concern noted' : 'Uncertain or incomplete'}</span><span>{previewStatus === 'inconclusive' ? 'Task evidence and your impression remain separate in the report.' : previewStatus === 'attention' ? 'Your concern is recorded separately from browser evidence.' : 'Your impression is recorded separately from task evidence.'}</span></div>}
     <div className="button-row touch-observation-actions"><button className="button button-primary" type="button" disabled={!choice || saving} onClick={() => choice && onSave(choice, note)}>{saving ? 'Saving locally…' : 'Save result'} <ArrowRight size={16} /></button><button className="button button-ghost" type="button" onClick={onCancel}>Keep testing</button></div>
   </section>
 }
@@ -227,11 +221,16 @@ export function TouchTestPage() {
   const [searchParams] = useSearchParams()
   const isFullCheck = searchParams.get('flow') === 'full'
   const fullCheckReportId = searchParams.get('report')
+  const inspectionSessionId = searchParams.get('session')
+  const returnToPhone = searchParams.get('return') === 'phone'
+  const stepValue = Number(searchParams.get('step'))
+  const guidedStep = Number.isInteger(stepValue) && stepValue >= 0 ? stepValue : 1
   const test = TOUCH_TESTS.find((item) => item.id === testId)
   const validTestId = test?.id
   const copy = validTestId ? TOUCH_COPY[validTestId] : undefined
   const support = validTestId ? getTest(`touch.${validTestId}`)?.checkSupport(detectDevice()) : undefined
   const stageRef = useRef<HTMLDivElement>(null)
+  const coverageGridRef = useRef<HTMLDivElement>(null)
   const sessionRef = useRef<HTMLDivElement>(null)
   const activePointers = useRef(new Map<number, ActivePointer>())
   const sessionStart = useRef(new Date().toISOString())
@@ -363,13 +362,32 @@ export function TouchTestPage() {
     void requestExerciseFullscreen()
   }
 
-  const getPoint = (event: ReactPointerEvent<HTMLDivElement>): StagePoint => {
-    const rect = event.currentTarget.getBoundingClientRect()
+  const pointFromClient = (surface: HTMLDivElement, clientX: number, clientY: number): StagePoint => {
+    const rect = surface.getBoundingClientRect()
     const width = Math.max(1, rect.width)
     const height = Math.max(1, rect.height)
-    const x = Math.max(0, Math.min(width, event.clientX - rect.left))
-    const y = Math.max(0, Math.min(height, event.clientY - rect.top))
+    const x = Math.max(0, Math.min(width, clientX - rect.left))
+    const y = Math.max(0, Math.min(height, clientY - rect.top))
     return { x, y, nx: normalizedCoordinate(x / width), ny: normalizedCoordinate(y / height) }
+  }
+
+  const getPoint = (event: ReactPointerEvent<HTMLDivElement>): StagePoint => pointFromClient(event.currentTarget, event.clientX, event.clientY)
+
+  const getCoalescedPoints = (event: ReactPointerEvent<HTMLDivElement>): StagePoint[] => {
+    const nativeEvent = event.nativeEvent
+    let samples: PointerEvent[] = []
+    try {
+      samples = typeof nativeEvent.getCoalescedEvents === 'function' ? nativeEvent.getCoalescedEvents() : []
+    } catch {
+      // Coalesced-event access is optional; the dispatched pointer event remains the fallback.
+    }
+    const points: StagePoint[] = []
+    for (const sample of [...samples, nativeEvent]) {
+      const point = pointFromClient(event.currentTarget, sample.clientX, sample.clientY)
+      const previous = points[points.length - 1]
+      if (!previous || previous.x !== point.x || previous.y !== point.y) points.push(point)
+    }
+    return points
   }
 
   const recordPointerEvent = (event: ReactPointerEvent<HTMLDivElement>, kind: keyof PointerCounts) => {
@@ -382,8 +400,13 @@ export function TouchTestPage() {
   }
 
   const markGridAt = (point: StagePoint) => {
-    const cell = gridCellAt(point.nx, point.ny)
-    setPointerCells((previous) => new Set(previous).add(cell))
+    const stageRect = stageRef.current?.getBoundingClientRect()
+    const gridRect = coverageGridRef.current?.getBoundingClientRect()
+    if (!stageRect || !gridRect || gridRect.width <= 0 || gridRect.height <= 0) return
+    const x = (point.x - (gridRect.left - stageRect.left)) / gridRect.width
+    const y = (point.y - (gridRect.top - stageRect.top)) / gridRect.height
+    if (x < 0 || x > 1 || y < 0 || y > 1) return
+    setPointerCells((previous) => new Set(previous).add(gridCellAt(x, y)))
   }
 
   const markEdgesAt = (point: StagePoint) => {
@@ -421,8 +444,8 @@ export function TouchTestPage() {
       const stroke: PointerStroke = { pointerId, pointerType, start: point, end: null, points: [point], distanceCssPx: 0, outcome: 'active' }
       setStrokes((previous) => [...previous, stroke])
     }
-    if (validTestId === 'grid') markGridAt(point)
-    if (validTestId === 'edges') markEdgesAt(point)
+    if (pointerType === 'touch' && validTestId === 'grid') markGridAt(point)
+    if (pointerType === 'touch' && validTestId === 'edges') markEdgesAt(point)
     if (validTestId === 'multitouch') updateMultiPointerEvidence(activePointers.current)
   }
 
@@ -445,35 +468,43 @@ export function TouchTestPage() {
     }
     event.preventDefault()
     const pointerType = recordPointerEvent(event, 'move')
-    const point = getPoint(event)
+    const points = getCoalescedPoints(event)
+    const point = points[points.length - 1] ?? getPoint(event)
     activePointers.current.set(event.pointerId, { pointerType, point })
     if (validTestId === 'drawing') {
       setStrokes((previous) => previous.map((stroke) => {
         if (stroke.pointerId !== event.pointerId || stroke.outcome !== 'active') return stroke
-        const last = stroke.points[stroke.points.length - 1]
-        const delta = last ? Math.hypot(point.x - last.x, point.y - last.y) : 0
-        return { ...stroke, points: [...stroke.points, point], distanceCssPx: stroke.distanceCssPx + delta }
+        let last = stroke.points[stroke.points.length - 1]
+        let distance = 0
+        const appended: StagePoint[] = []
+        for (const sample of points) {
+          if (last && last.x === sample.x && last.y === sample.y) continue
+          if (last) distance += Math.hypot(sample.x - last.x, sample.y - last.y)
+          appended.push(sample)
+          last = sample
+        }
+        return { ...stroke, points: [...stroke.points, ...appended], distanceCssPx: stroke.distanceCssPx + distance }
       }))
     }
-    if (validTestId === 'grid') markGridAt(point)
-    if (validTestId === 'edges') markEdgesAt(point)
+    if (active.pointerType === 'touch' && validTestId === 'grid') points.forEach(markGridAt)
+    if (active.pointerType === 'touch' && validTestId === 'edges') points.forEach(markEdgesAt)
     if (validTestId === 'multitouch') setPointersState(activePointers.current)
   }
 
   const finishPointer = (event: ReactPointerEvent<HTMLDivElement>, kind: 'up' | 'cancel' | 'lostCapture') => {
     const active = activePointers.current.get(event.pointerId)
     if (!active) return
-    const pointerType = recordPointerEvent(event, kind)
+    recordPointerEvent(event, kind)
     const point = getPoint(event)
-    if (validTestId === 'grid') markGridAt(point)
-    if (validTestId === 'edges') markEdgesAt(point)
+    if (active.pointerType === 'touch' && validTestId === 'grid') markGridAt(point)
+    if (active.pointerType === 'touch' && validTestId === 'edges') markEdgesAt(point)
     if (validTestId === 'drawing') {
       setStrokes((previous) => previous.map((stroke) => {
         if (stroke.pointerId !== event.pointerId || stroke.outcome !== 'active') return stroke
         const last = stroke.points[stroke.points.length - 1]
         const delta = last ? Math.hypot(point.x - last.x, point.y - last.y) : 0
         const outcome: StrokeOutcome = kind === 'up' ? 'completed' : kind === 'cancel' ? 'cancelled' : 'lost-capture'
-        return { ...stroke, end: point, points: [...stroke.points, point], distanceCssPx: stroke.distanceCssPx + delta, pointerType, outcome }
+        return { ...stroke, end: point, points: [...stroke.points, point], distanceCssPx: stroke.distanceCssPx + delta, pointerType: active.pointerType, outcome }
       }))
     }
     activePointers.current.delete(event.pointerId)
@@ -537,9 +568,13 @@ export function TouchTestPage() {
   }
 
   const pointerCellsCoverage = useMemo(() => gridCoverage(pointerCells), [pointerCells])
-  const completedStrokes = strokes.filter((stroke) => stroke.outcome === 'completed')
+  const touchStrokes = strokes.filter((stroke) => stroke.pointerType === 'touch')
+  const completedStrokes = touchStrokes.filter((stroke) => stroke.outcome === 'completed')
+  const otherCompletedStrokes = strokes.filter((stroke) => stroke.pointerType !== 'touch' && stroke.outcome === 'completed')
   const completedStrokePointCount = completedStrokes.reduce((total, stroke) => total + stroke.points.length, 0)
   const completedStrokeDistance = completedStrokes.reduce((total, stroke) => total + stroke.distanceCssPx, 0)
+  const touchSampledPoints = touchStrokes.reduce((total, stroke) => total + stroke.points.length, 0)
+  const touchStrokeDistance = touchStrokes.reduce((total, stroke) => total + stroke.distanceCssPx, 0)
   const totalSampledPoints = strokes.reduce((total, stroke) => total + stroke.points.length, 0)
   const totalStrokeDistance = strokes.reduce((total, stroke) => total + stroke.distanceCssPx, 0)
   const drawingComplete = touchEvidenceIsComplete({ testId: 'drawing', completedStrokes: completedStrokes.length, sampledPoints: completedStrokePointCount, distanceCssPx: completedStrokeDistance })
@@ -550,14 +585,17 @@ export function TouchTestPage() {
     : validTestId === 'grid' ? gridComplete
       : validTestId === 'edges' ? edgesComplete
         : multiComplete
-  const inputTypeLabel = inputTypes.size ? [...inputTypes].join(' + ') : 'Waiting for input'
+  const nonTouchTypes = [...pointerTypes].filter((type) => type !== 'touch').map((type) => type === 'unknown' ? 'other input' : type).join(' or ')
+  const inputTypeLabel = pointerTypes.has('touch') ? 'Touch input received'
+    : nonTouchTypes ? `Use touch input, not ${nonTouchTypes}`
+      : 'Use a finger on the screen'
   const edgeMisses = EDGE_ZONE_IDS.filter((zone) => !pointerEdgeZones.has(zone))
   const cellNumberList = (cells: Iterable<number>) => [...cells].sort((a, b) => a - b).map(formatCellNumber)
-  const drawingEvidenceSummary = `${completedStrokes.length} completed strokes · ${totalSampledPoints} total samples · ${Math.round(totalStrokeDistance)} CSS px sampled path. ${drawingComplete ? 'The minimum evidence check is met.' : `Required: ${MIN_DRAWING_STROKES} completed strokes, ${MIN_DRAWING_POINTS} samples in completed strokes, and ${MIN_DRAWING_DISTANCE_CSS_PX} CSS px across completed strokes.`}`
+  const drawingEvidenceSummary = `${completedStrokes.length} touch lines completed. ${drawingComplete ? 'The browser received a clear trace.' : 'Draw three longer lines with your finger to complete the check.'}`
   const evidenceSummary = validTestId === 'drawing' ? drawingEvidenceSummary
-    : validTestId === 'grid' ? `${pointerCellsCoverage.touchedCount} of ${GRID_TOTAL} cells received pointer input. ${pointerCellsCoverage.untouchedCells.length ? `Not reached: ${cellNumberList(pointerCellsCoverage.untouchedCells).join(', ')}.` : 'All cells have pointer input.'}`
-      : validTestId === 'edges' ? `${pointerEdgeZones.size} of ${EDGE_ZONE_IDS.length} zones received pointer input. ${edgeMisses.length ? `Not reached: ${edgeMisses.map((zone) => EDGE_ZONE_LABELS[zone]).join(', ')}.` : 'All four edges and corners have pointer input.'}`
-        : `${maxConcurrentTouchPointers} maximum simultaneous touch pointers observed. ${multiComplete ? `Concurrent IDs: ${simultaneousTouchPointerIds.map((id) => `#${id}`).join(' + ')}.` : 'Two simultaneous touch pointer IDs have not been observed.'}`
+    : validTestId === 'grid' ? `${pointerCellsCoverage.touchedCount} of ${GRID_TOTAL} squares received touch input. ${pointerCellsCoverage.untouchedCells.length ? `Still to reach: ${cellNumberList(pointerCellsCoverage.untouchedCells).join(', ')}.` : 'All squares received touch input.'}`
+      : validTestId === 'edges' ? `${pointerEdgeZones.size} of ${EDGE_ZONE_IDS.length} areas received touch input. ${edgeMisses.length ? `Still to reach: ${edgeMisses.map((zone) => EDGE_ZONE_LABELS[zone]).join(', ')}.` : 'Every side and corner received touch input.'}`
+        : `${maxConcurrentTouchPointers} touch points observed at once. ${multiComplete ? 'Two touch points were seen together.' : 'Keep both fingers down together to complete the check.'}`
 
   const buildBrowserObservations = (): TestObservation[] => {
     const recordedAt = new Date().toISOString()
@@ -567,7 +605,7 @@ export function TouchTestPage() {
     const observations: TestObservation[] = [{ source: 'browser', text: common, recordedAt }]
 
     if (validTestId === 'drawing') {
-      observations.push({ source: 'browser', text: `Stroke summary: ${strokes.length} strokes started; ${completedStrokes.length} ended with pointerup; ${strokes.filter((stroke) => stroke.outcome === 'cancelled').length} cancelled; ${strokes.filter((stroke) => stroke.outcome === 'lost-capture').length} ended after lost pointer capture; ${strokes.filter((stroke) => stroke.outcome === 'session-ended').length} still active when the session ended. ${totalSampledPoints} samples; ${Math.round(totalStrokeDistance)} CSS px combined sampled path; ${movesWithoutActiveStroke} pointer moves received without an active stroke.`, recordedAt })
+      observations.push({ source: 'browser', text: `Stroke summary: ${strokes.length} total strokes; ${completedStrokes.length} completed touch strokes; ${otherCompletedStrokes.length} completed mouse, pen, or other strokes; ${strokes.filter((stroke) => stroke.outcome === 'cancelled').length} cancelled; ${strokes.filter((stroke) => stroke.outcome === 'lost-capture').length} ended after lost pointer capture; ${strokes.filter((stroke) => stroke.outcome === 'session-ended').length} still active when the session ended. Touch traces: ${touchSampledPoints} samples and ${Math.round(touchStrokeDistance)} CSS px; all input: ${totalSampledPoints} samples and ${Math.round(totalStrokeDistance)} CSS px; ${movesWithoutActiveStroke} pointer moves received without an active stroke.`, recordedAt })
       if (!strokes.length) observations.push({ source: 'browser', text: 'No pointerdown was received on the drawing surface; no stroke start or end is available.', recordedAt })
       strokes.slice(0, 30).forEach((stroke, index) => {
         const start = formatCssPoint(stroke.start)
@@ -578,13 +616,13 @@ export function TouchTestPage() {
     if (validTestId === 'grid') {
       const rows = pointerCellsCoverage.rowCounts.map((count, index) => `row ${String(index + 1).padStart(2, '0')} ${count}/${GRID_COLUMNS}`).join('; ')
       const columns = pointerCellsCoverage.columnCounts.map((count, index) => `column ${String(index + 1).padStart(2, '0')} ${count}/${GRID_ROWS}`).join('; ')
-      observations.push({ source: 'browser', text: `Pointer coverage: ${pointerCellsCoverage.touchedCount}/${GRID_TOTAL} cells. Untouched cells: ${pointerCellsCoverage.untouchedCells.length ? cellNumberList(pointerCellsCoverage.untouchedCells).join(', ') : 'none'}.`, recordedAt })
+      observations.push({ source: 'browser', text: `Touch coverage: ${pointerCellsCoverage.touchedCount}/${GRID_TOTAL} squares. Squares without touch input: ${pointerCellsCoverage.untouchedCells.length ? cellNumberList(pointerCellsCoverage.untouchedCells).join(', ') : 'none'}.`, recordedAt })
       observations.push({ source: 'browser', text: `Coverage by row: ${rows}. Coverage by column: ${columns}. Keyboard-activated cells (not counted as pointer coverage): ${keyboardCells.size ? cellNumberList(keyboardCells).join(', ') : 'none'}; keyboard activations: ${keyboardActivations}.`, recordedAt })
     }
     if (validTestId === 'edges') {
       const zoneList = EDGE_ZONE_IDS.map((zone) => `${EDGE_ZONE_LABELS[zone]}: ${pointerEdgeZones.has(zone) ? 'observed' : 'not observed'}`).join('; ')
-      observations.push({ source: 'browser', text: `Pointer zone results: ${zoneList}.`, recordedAt })
-      observations.push({ source: 'browser', text: `Zones not reached by pointer input: ${edgeMisses.length ? edgeMisses.map((zone) => EDGE_ZONE_LABELS[zone]).join(', ') : 'none'}. Keyboard-marked zones, kept separate: ${keyboardEdgeZones.size ? [...keyboardEdgeZones].map((zone) => EDGE_ZONE_LABELS[zone]).join(', ') : 'none'}.`, recordedAt })
+      observations.push({ source: 'browser', text: `Touch input by area: ${zoneList}.`, recordedAt })
+      observations.push({ source: 'browser', text: `Areas not reached by touch input: ${edgeMisses.length ? edgeMisses.map((zone) => EDGE_ZONE_LABELS[zone]).join(', ') : 'none'}. Keyboard-marked areas, kept separate: ${keyboardEdgeZones.size ? [...keyboardEdgeZones].map((zone) => EDGE_ZONE_LABELS[zone]).join(', ') : 'none'}.`, recordedAt })
     }
     if (validTestId === 'multitouch') {
       const pointerPair = simultaneousPointerIds.length ? simultaneousPointerIds.map((id) => `#${id}`).join(' + ') : 'none observed'
@@ -605,13 +643,15 @@ export function TouchTestPage() {
       : choice === 'issue'
         ? `User impression: something felt off.${note.trim() ? ` Note: ${note.trim()}` : ''}`
         : 'User impression: not sure whether anything felt unusual.'
-    const observations = [...buildBrowserObservations(), { source: 'user' as const, text: userText, recordedAt: new Date().toISOString() }]
+    const observations = [...buildBrowserObservations(), { source: 'user' as const, kind: 'impression' as const, text: userText, recordedAt: new Date().toISOString() }]
     const coverage = pointerCellsCoverage
     const result = createResult({
       testId: `touch.${validTestId}`,
       title: test.title,
       category: 'touch' as TestCategory,
       status,
+      evidenceStatus: evidenceComplete ? 'complete' : 'incomplete',
+      evidenceSummary,
       startedAt: sessionStart.current,
       observations,
       measurements: {
@@ -665,17 +705,29 @@ export function TouchTestPage() {
 
     try {
       let report = fullCheckReportId ? await getReport(fullCheckReportId) : undefined
+      if (fullCheckReportId && !report) throw new Error('The inspection report could not be found.')
       if (report) {
-        report = {
-          ...report,
-          label: 'Full check',
-          results: [...report.results.filter((saved) => saved.testId !== result.testId), result],
-        }
+        report = { ...report, results: [...report.results, result] }
       } else {
-        report = createReport([result], isFullCheck ? 'Full check' : undefined)
+        report = createReport([result], isFullCheck ? 'Smart device health check' : undefined)
+      }
+      if (isFullCheck && !report.sessionType) {
+        report = { ...report, sessionType: 'full_check', sessionStatus: 'in_progress' }
       }
       await saveReport(report)
       await leaveExerciseFullscreen(false)
+      if (isFullCheck) {
+        const next = new URLSearchParams({ report: report.id, step: String(guidedStep + 1) })
+        if (returnToPhone) next.set('return', 'phone')
+        navigate(`/tests/full?${next.toString()}`)
+        return
+      }
+      if (report.sessionType === 'inspection' || inspectionSessionId) {
+        navigate(returnToPhone
+          ? `/tests/inspection/phone?session=${encodeURIComponent(report.id)}`
+          : `/tests?session=${encodeURIComponent(report.id)}`)
+        return
+      }
       navigate(`/reports/${report.id}`)
     } catch {
       setSaving(false)
@@ -683,41 +735,84 @@ export function TouchTestPage() {
     }
   }
 
+  const recordUnsupportedStep = async () => {
+    if (!isFullCheck || !test || !validTestId || support?.level !== 'unsupported') return
+    const recordedAt = new Date().toISOString()
+    const message = support.reason ?? 'Pointer Events are unavailable in this browser.'
+    const result = createResult({
+      testId: `touch.${validTestId}`,
+      title: test.title,
+      category: 'touch',
+      status: 'unsupported',
+      evidenceStatus: 'not_applicable',
+      evidenceSummary: message,
+      startedAt: sessionStart.current,
+      observations: [{ source: 'browser', text: message, recordedAt }],
+      limitations: [copy?.limitation ?? 'This browser did not expose the Pointer Events needed for this exercise.'],
+    })
+    setSaving(true)
+    setSaveError('')
+    try {
+      let report = fullCheckReportId ? await getReport(fullCheckReportId) : undefined
+      if (fullCheckReportId && !report) throw new Error('The saved guided check could not be found.')
+      if (report) report = { ...report, results: [...report.results, result] }
+      else report = createReport([result], 'Smart device health check')
+      if (!report.sessionType) report = { ...report, sessionType: 'full_check', sessionStatus: 'in_progress' }
+      await saveReport(report)
+      const next = new URLSearchParams({ report: report.id, step: String(guidedStep + 1) })
+      if (returnToPhone) next.set('return', 'phone')
+      navigate(`/tests/full?${next.toString()}`)
+    } catch {
+      setSaveError('The unsupported state could not be saved in this browser. Your guided check remains available; try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const gridCells = useMemo(() => Array.from({ length: GRID_TOTAL }, (_, index) => index), [])
   const pointerPointView = [...activePointerPoints]
-  const stageContent = validTestId === 'drawing' ? 'Draw here'
-    : validTestId === 'grid' ? 'Reach every cell'
-      : validTestId === 'edges' ? 'Walk the perimeter'
-        : 'Hold two touch points'
+  const stageContent = validTestId === 'drawing' ? 'Draw with a finger'
+    : validTestId === 'grid' ? 'Touch every square'
+      : validTestId === 'edges' ? 'Trace the border'
+        : 'Hold two fingers'
+  const guidedBackUrl = isFullCheck && (fullCheckReportId || inspectionSessionId)
+    ? `/tests/full?report=${encodeURIComponent(fullCheckReportId || inspectionSessionId!)}&step=${guidedStep}${returnToPhone ? '&return=phone' : ''}`
+    : isFullCheck ? '/tests/full'
+      : returnToPhone && (fullCheckReportId || inspectionSessionId)
+        ? `/tests/inspection/phone?session=${encodeURIComponent(fullCheckReportId || inspectionSessionId!)}`
+        : inspectionSessionId ? `/tests?session=${encodeURIComponent(inspectionSessionId)}`
+          : '/tests/touch'
+  const guidedBackLabel = isFullCheck ? 'Back to guided check' : returnToPhone ? 'Back to phone inspection' : inspectionSessionId ? 'Back to inspection' : 'Back to Touchscreen tests'
 
   if (!test || !copy || !validTestId) return null
 
   return (
     <div className="page-stack touch-session-page" ref={sessionRef}>
-      <button className="back-link" type="button" onClick={() => { activePointers.current.clear(); setStarted(false); void leaveExerciseFullscreen(false).finally(() => navigate(isFullCheck ? '/tests/full' : '/tests/touch')) }}><ArrowLeft size={15} /> {isFullCheck ? 'Back to full check' : 'Back to Touch Lab'}</button>
+      <button className="back-link" type="button" onClick={() => { activePointers.current.clear(); setStarted(false); void leaveExerciseFullscreen(false).finally(() => navigate(guidedBackUrl)) }}><ArrowLeft size={15} /> {guidedBackLabel}</button>
       <div className="touch-session-header">
-        <div><div className="eyebrow">{isFullCheck ? 'FULL CHECK / STEP 2 OF 2' : `INPUT EXERCISE / ${String(TOUCH_TESTS.findIndex((item) => item.id === validTestId) + 1).padStart(2, '0')} OF 04`}</div><h1>{test.title}</h1><p>{isFullCheck ? 'Last step: touch every square. The marks show where this browser received pointer input.' : copy.intro}</p></div>
+        <div><div className="eyebrow">{isFullCheck ? `SMART CHECK / STEP ${guidedStep + 1} OF 7` : `TOUCH CHECK / ${TOUCH_TESTS.findIndex((item) => item.id === validTestId) + 1} OF 4`}</div><h1>{test.title}</h1><p>{isFullCheck ? 'Touch every square with your finger. Only touch events received by the browser count.' : copy.intro}</p></div>
         <div className="session-time-chip"><Timer size={14} /> {test.duration}</div>
       </div>
 
       {!started && !showObservation ? (
         <section className="touch-preflight-card" aria-labelledby="touch-preflight-title">
-          <div className="touch-preflight-heading"><span className="touch-preflight-index">{isFullCheck ? 'STEP 2 / 2' : `TEST / ${String(TOUCH_TESTS.findIndex((item) => item.id === validTestId) + 1).padStart(2, '0')}`}</span><h2 id="touch-preflight-title">{isFullCheck ? 'Touch grid' : 'Task briefing'}</h2></div>
+          <div className="touch-preflight-heading"><span className="touch-preflight-index">{isFullCheck ? `SMART CHECK · STEP ${guidedStep + 1} OF 7` : `TEST ${String(TOUCH_TESTS.findIndex((item) => item.id === validTestId) + 1)} OF 4`}</span><h2 id="touch-preflight-title">{isFullCheck ? 'Touch screen' : 'Ready to start?'}</h2></div>
           <p>{copy.task}</p>
-          <div className="touch-preflight-meta"><span><span className={`status-dot ${support?.level === 'supported' ? 'status-dot-live' : 'status-dot-neutral'}`} />{support?.level === 'supported' ? 'Pointer Events available' : support?.reason ?? 'Pointer support not confirmed'}</span><span>Results stay in this browser</span></div>
-          <div className="touch-preflight-limit"><CircleHelp size={16} /><span>{copy.limitation} Starting requests fullscreen where supported; if it is denied or unavailable, the exercise continues inline.</span></div>
-          <button className="button button-primary button-large" type="button" onClick={start} disabled={support?.level === 'unsupported'}>{support?.level === 'unsupported' ? 'Unavailable in this browser' : isFullCheck ? 'Start touch step' : 'Start exercise'} {!support || support.level !== 'unsupported' ? <ArrowRight size={18} /> : null}</button>
+          {support?.level === 'unsupported' && isFullCheck
+            ? <button className="button button-primary button-large touch-preflight-start" type="button" onClick={() => void recordUnsupportedStep()} disabled={saving}>Record unsupported result <ArrowRight size={18} /></button>
+            : <button className="button button-primary button-large touch-preflight-start" type="button" onClick={start} disabled={support?.level === 'unsupported'}>{support?.level === 'unsupported' ? 'Unavailable in this browser' : isFullCheck ? 'Start touch step' : 'Start touch test'} {!support || support.level !== 'unsupported' ? <ArrowRight size={18} /> : null}</button>}
+          <div className="touch-preflight-meta"><span><span className={`status-dot ${support?.level === 'supported' ? 'status-dot-live' : 'status-dot-neutral'}`} />{support?.level === 'supported' ? 'Use a finger on the screen' : support?.reason ?? 'Touch input is unavailable'}</span><span>Results stay on this device</span></div>
+          <div className="touch-preflight-limit"><CircleHelp size={16} /><span>Shows browser input only. It can’t measure response time or diagnose damage. Fullscreen opens when available.</span></div>
         </section>
       ) : (
         <>
           <div className="touch-run-toolbar">
-            <div className="touch-run-state"><span className={`status-dot ${started ? 'status-dot-live' : 'status-dot-neutral'}`} /><span>{started ? 'INPUT CAPTURE / ACTIVE' : 'INPUT CAPTURE / PAUSED'}</span></div>
+            <div className="touch-run-state"><span className={`status-dot ${started ? 'status-dot-live' : 'status-dot-neutral'}`} /><span>{started ? 'TOUCH CHECK / ACTIVE' : 'TOUCH CHECK / PAUSED'}</span></div>
             <div className="touch-run-metrics">
-              <span><b>{pointerEventCount}</b> POINTER EVENTS</span>
-              {validTestId === 'drawing' && <span><b>{completedStrokes.length}</b> / {MIN_DRAWING_STROKES} STROKES</span>}
-              {validTestId === 'grid' && <span><b>{pointerCellsCoverage.touchedCount}</b> / {GRID_TOTAL} CELLS</span>}
-              {validTestId === 'edges' && <span><b>{pointerEdgeZones.size}</b> / 8 ZONES</span>}
-              {validTestId === 'multitouch' && <span><b>{maxConcurrentTouchPointers}</b> MAX TOUCH</span>}
+              {validTestId === 'drawing' && <span><b>{completedStrokes.length}</b> / {MIN_DRAWING_STROKES} TOUCH LINES</span>}
+              {validTestId === 'grid' && <span><b>{pointerCellsCoverage.touchedCount}</b> / {GRID_TOTAL} SQUARES</span>}
+              {validTestId === 'edges' && <span><b>{pointerEdgeZones.size}</b> / 8 AREAS</span>}
+              {validTestId === 'multitouch' && <span><b>{maxConcurrentTouchPointers}</b> MAX TOUCH POINTS</span>}
             </div>
             <button className="button button-outline touch-fullscreen-toggle" type="button" onClick={toggleExerciseFullscreen} aria-label={isFullscreen ? 'Leave fullscreen' : 'Enter fullscreen'}>{isFullscreen ? <Minimize size={16} /> : <Expand size={16} />}{isFullscreen ? 'Leave fullscreen' : 'Enter fullscreen'}</button>
             {started ? <button className="button button-dark" type="button" onClick={finish}>Finish <Check size={17} /></button> : <div className="touch-finished-actions"><button className="button button-outline" type="button" onClick={start}>Retry</button>{!showObservation && <button className="button button-dark" type="button" onClick={() => setShowObservation(true)}>Save result <ArrowRight size={17} /></button>}</div>}
@@ -733,17 +828,17 @@ export function TouchTestPage() {
             onPointerCancel={onPointerCancel}
             onLostPointerCapture={onLostPointerCapture}
             role="group"
-            aria-label={`${test.title} pointer input test surface`}
+            aria-label={`${test.title} touch input test surface`}
           >
             <div className="touch-surface-toplabel"><span>{started ? stageContent : 'Exercise paused'}</span><span>{inputTypeLabel}</span></div>
-            {validTestId === 'grid' && <div className="coverage-grid" role="group" aria-label="20-cell pointer coverage grid" style={{ gridTemplateColumns: `repeat(${GRID_COLUMNS}, 1fr)`, gridTemplateRows: `repeat(${GRID_ROWS}, 1fr)` }}>{gridCells.map((cell) => {
+            {validTestId === 'grid' && <div ref={coverageGridRef} className="coverage-grid" role="group" aria-label="20-square touch coverage grid" style={{ gridTemplateColumns: `repeat(${GRID_COLUMNS}, 1fr)`, gridTemplateRows: `repeat(${GRID_ROWS}, 1fr)` }}>{gridCells.map((cell) => {
               const isPointer = pointerCells.has(cell)
               const isKeyboard = keyboardCells.has(cell)
-              return <button key={cell} type="button" data-cell={cell} aria-label={`Cell ${formatCellNumber(cell)}, ${isPointer ? 'pointer input received' : isKeyboard ? 'keyboard activated; pointer not received' : 'untouched'}`} aria-pressed={isPointer || isKeyboard} disabled={!started} onClick={(event) => markGridFromKeyboard(event, cell)} className={`coverage-cell ${isPointer ? 'is-touched' : ''} ${!isPointer && isKeyboard ? 'is-keyboard' : ''}`}><span>{formatCellNumber(cell)}</span>{isPointer ? <Check size={13} /> : isKeyboard ? <span className="keyboard-cell-mark" aria-hidden="true">K</span> : null}</button>
+              return <button key={cell} type="button" data-cell={cell} aria-label={`Square ${formatCellNumber(cell)}, ${isPointer ? 'touch input received' : isKeyboard ? 'keyboard activated; touch input not received' : 'untouched'}`} aria-pressed={isPointer || isKeyboard} disabled={!started} onClick={(event) => markGridFromKeyboard(event, cell)} className={`coverage-cell ${isPointer ? 'is-touched' : ''} ${!isPointer && isKeyboard ? 'is-keyboard' : ''}`}><span>{formatCellNumber(cell)}</span>{isPointer ? <Check size={13} /> : isKeyboard ? <span className="keyboard-cell-mark" aria-hidden="true">K</span> : null}</button>
             })}</div>}
             {validTestId === 'drawing' && <svg className="touch-drawing-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{strokes.map((stroke, index) => <StrokePath key={`${stroke.pointerId}-${index}`} stroke={stroke} />)}</svg>}
-            {validTestId === 'edges' && <div className="edge-guide" aria-label="Edge and corner target markers">{EDGE_ZONE_IDS.map((zone) => <button key={zone} type="button" data-zone={zone} disabled={!started} aria-pressed={pointerEdgeZones.has(zone) || keyboardEdgeZones.has(zone)} aria-label={zoneButtonLabel(zone, pointerEdgeZones, keyboardEdgeZones)} onClick={(event) => markEdgeFromKeyboard(event, zone)} className={`edge-target edge-target-${zone} ${pointerEdgeZones.has(zone) ? 'is-hit' : ''} ${!pointerEdgeZones.has(zone) && keyboardEdgeZones.has(zone) ? 'is-keyboard' : ''}`}><span>{zone === 'top-left' ? '↖' : zone === 'top-right' ? '↗' : zone === 'bottom-left' ? '↙' : zone === 'bottom-right' ? '↘' : zone.toUpperCase()}</span></button>)}<div className="edge-guide-center"><span>TRACE / 08 ZONES</span><strong>{pointerEdgeZones.size} / 8</strong><small>Pointer movement or taps mark zones</small></div></div>}
-            {validTestId === 'multitouch' && <div className="multitouch-hint"><span className="multi-readout"><strong>{activePointerPoints.length}</strong><i>ACTIVE</i></span><span>Place two or more fingers at once.<br />Hold them down; move separately.</span><small>{simultaneousTouchPointerIds.length >= 2 ? `Touch IDs together: ${simultaneousTouchPointerIds.map((id) => `#${id}`).join(' + ')}` : 'Waiting for two simultaneous touch IDs'}</small></div>}
+            {validTestId === 'edges' && <div className="edge-guide" aria-label="Edge and corner target markers">{EDGE_ZONE_IDS.map((zone) => <button key={zone} type="button" data-zone={zone} disabled={!started} aria-pressed={pointerEdgeZones.has(zone) || keyboardEdgeZones.has(zone)} aria-label={zoneButtonLabel(zone, pointerEdgeZones, keyboardEdgeZones)} onClick={(event) => markEdgeFromKeyboard(event, zone)} className={`edge-target edge-target-${zone} ${pointerEdgeZones.has(zone) ? 'is-hit' : ''} ${!pointerEdgeZones.has(zone) && keyboardEdgeZones.has(zone) ? 'is-keyboard' : ''}`}><span>{zone === 'top-left' ? '↖' : zone === 'top-right' ? '↗' : zone === 'bottom-left' ? '↙' : zone === 'bottom-right' ? '↘' : zone.toUpperCase()}</span></button>)}<div className="edge-guide-center"><span>TRACE / 08 ZONES</span><strong>{pointerEdgeZones.size} / 8</strong><small>Touch each side and corner</small></div></div>}
+            {validTestId === 'multitouch' && <div className="multitouch-hint"><span className="multi-readout"><strong>{activePointerPoints.length}</strong><i>ACTIVE</i></span><span>Place two or more fingers at once.<br />Hold them down; move separately.</span><small>{simultaneousTouchPointerIds.length >= 2 ? 'Two touch points seen together' : 'Waiting for two touch points'}</small></div>}
             {pointerPointView.map((point) => <div key={point.pointerId} className="active-touch-point" style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}><span>#{point.pointerId}</span></div>)}
             {!started && <div className="surface-paused-overlay"><span>Run paused · retry or save the evidence</span></div>}
           </div>
@@ -751,17 +846,17 @@ export function TouchTestPage() {
           {validTestId === 'grid' && <div className="grid-coverage-readout" aria-live="polite">
             <div className="coverage-axis"><span className="eyebrow">ROWS / 5</span>{pointerCellsCoverage.rowCounts.map((count, index) => <span key={`r${index}`}><b>{String(index + 1).padStart(2, '0')}</b>{count}/{GRID_COLUMNS}</span>)}</div>
             <div className="coverage-axis"><span className="eyebrow">COLUMNS / 4</span>{pointerCellsCoverage.columnCounts.map((count, index) => <span key={`c${index}`}><b>{String(index + 1).padStart(2, '0')}</b>{count}/{GRID_ROWS}</span>)}</div>
-            <div className="coverage-unreached"><span className="eyebrow">NOT REACHED BY POINTER</span><strong>{pointerCellsCoverage.untouchedCells.length ? cellNumberList(pointerCellsCoverage.untouchedCells).join(' · ') : 'NONE'}</strong></div>
+            <div className="coverage-unreached"><span className="eyebrow">SQUARES LEFT</span><strong>{pointerCellsCoverage.untouchedCells.length ? cellNumberList(pointerCellsCoverage.untouchedCells).join(' · ') : 'NONE'}</strong></div>
           </div>}
-          {validTestId === 'edges' && <div className="edge-coverage-list" aria-label="Pointer edge and corner outcomes">{EDGE_ZONE_IDS.map((zone) => <span key={zone} className={pointerEdgeZones.has(zone) ? 'is-hit' : keyboardEdgeZones.has(zone) ? 'is-keyboard' : ''}><i />{EDGE_ZONE_LABELS[zone]}<b>{pointerEdgeZones.has(zone) ? 'INPUT' : keyboardEdgeZones.has(zone) ? 'KEYBOARD' : 'NOT SEEN'}</b></span>)}</div>}
+          {validTestId === 'edges' && <div className="edge-coverage-list" aria-label="Touch edge and corner outcomes">{EDGE_ZONE_IDS.map((zone) => <span key={zone} className={pointerEdgeZones.has(zone) ? 'is-hit' : keyboardEdgeZones.has(zone) ? 'is-keyboard' : ''}><i />{EDGE_ZONE_LABELS[zone]}<b>{pointerEdgeZones.has(zone) ? 'TOUCH' : keyboardEdgeZones.has(zone) ? 'KEYBOARD' : 'NOT SEEN'}</b></span>)}</div>}
           {validTestId === 'drawing' && <div className="drawing-evidence-readout" aria-live="polite">
-            <div className="drawing-evidence-stats"><span><b>{strokes.length}</b> STROKES</span><span><b>{totalSampledPoints}</b> SAMPLED POINTS</span><span><b>{Math.round(totalStrokeDistance)}</b> CSS PX PATH</span></div>
-            <div className="stroke-log"><div className="eyebrow">STROKE REGISTER</div>{strokes.length ? strokes.slice(-6).map((stroke, index) => <div key={`${stroke.pointerId}-${index}`}><span>#{stroke.pointerId} · {stroke.pointerType}</span><span>{stroke.points.length} PTS · {Math.round(stroke.distanceCssPx)} PX</span><b>{stroke.outcome.replace('-', ' ').toUpperCase()}</b></div>) : <p>No stroke started yet. Press and move inside the surface.</p>}</div>
-            <div className="drawing-event-notes"><span>{pointerCounts.cancel} POINTER CANCELS</span><span>{pointerCounts.lostCapture} UNEXPECTED LOST CAPTURES</span><span>{movesWithoutActiveStroke} MOVES WITHOUT ACTIVE STROKE</span>{captureFailures > 0 && <span>{captureFailures} CAPTURE REQUESTS FAILED</span>}</div>
+            <div className="drawing-evidence-stats"><span><b>{completedStrokes.length}</b> OF {MIN_DRAWING_STROKES} TOUCH LINES</span><span><b>{touchSampledPoints}</b> TOUCH POINTS</span></div>
+            <div className="stroke-log"><div className="eyebrow">YOUR LINES</div>{strokes.length ? strokes.slice(-6).map((stroke, index) => <div key={`${stroke.pointerId}-${index}`}><span>{stroke.pointerType === 'touch' ? 'Touch input' : `${stroke.pointerType} input`} · line {index + 1}</span><span>{stroke.points.length} points</span><b>{stroke.outcome === 'completed' ? 'Done' : stroke.outcome === 'active' ? 'In progress' : 'Stopped'}</b></div>) : <p>Draw three long lines with your finger.</p>}</div>
+            <div className="drawing-event-notes">Mouse and pen input are shown, but do not count as touch input.</div>
           </div>}
           {validTestId === 'multitouch' && <div className="multi-evidence-readout" aria-live="polite">
-            <span><b>{maxConcurrentPointers}</b> max simultaneous pointers</span><span><b>{maxConcurrentTouchPointers}</b> max simultaneous touch pointers</span><span><b>{pointerIdsObserved.size}</b> pointer IDs seen</span>
-            <strong className={multiComplete ? 'is-complete' : ''}>{multiComplete ? `Two touch IDs observed together · ${simultaneousTouchPointerIds.map((id) => `#${id}`).join(' + ')}` : 'No two simultaneous touch IDs observed yet'}</strong>
+            <span><b>{maxConcurrentTouchPointers}</b> touch points at once</span>
+            <strong className={multiComplete ? 'is-complete' : ''}>{multiComplete ? 'Two touch points received together' : 'No two-touch input seen yet'}</strong>
           </div>}
           <div className="touch-evidence-footer"><span className={`evidence-state ${evidenceComplete ? 'is-complete' : ''}`}><i />{evidenceComplete ? 'Task criteria met' : 'Evidence incomplete'}</span><span>{copy.limitation}</span></div>
         </>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
   Eye,
   Grid2X2,
   Grid3X3,
+  Gauge,
   Info,
   MoveHorizontal,
   Minimize,
@@ -28,7 +29,8 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import { createReport, createResult } from '../../core/report'
-import { saveReport } from '../../core/storage'
+import { getReport, saveReport } from '../../core/storage'
+import { AccessibleDialog } from '../../components/AccessibleDialog'
 import { DISPLAY_TESTS, DISPLAY_SLIDES, GUIDED_SLIDES, PatternView, patternName, slidesForTest, type DisplaySlide } from './patterns'
 
 const iconMap = {
@@ -38,6 +40,16 @@ const iconMap = {
   contrast: Grid2X2,
   grid: Grid3X3,
   motion: ScanLine,
+}
+
+const MOTION_SPEEDS = [
+  { label: 'Slow', durationMs: 3900 },
+  { label: 'Standard', durationMs: 2600 },
+  { label: 'Fast', durationMs: 1600 },
+] as const
+
+function prefersReducedMotionByDefault(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 function PageIntro({ kicker, title, description, right }: { kicker: string; title: string; description: string; right?: ReactNode }) {
@@ -61,7 +73,7 @@ export function DisplayLabPage() {
     <div className="page-stack">
       <PageIntro
         kicker="DISPLAY TESTS"
-        title="Display checks"
+        title="Display tests"
         description="Full-screen patterns help you look for marks, uneven color, and visible banding."
         right={<div className="duration-chip"><Clock3 size={17} /><span>About 3 minutes</span></div>}
       />
@@ -135,9 +147,14 @@ export function DisplayPreflight() {
   const isGuided = searchParams.get('mode') === 'guided'
   const isFullCheck = searchParams.get('flow') === 'full'
   const patternId = searchParams.get('pattern') || 'solid-colors'
+  const reportId = searchParams.get('report')
+  const sessionId = searchParams.get('session')
+  const returnToPhone = searchParams.get('return') === 'phone'
+  const stepValue = Number(searchParams.get('step'))
+  const guidedStep = Number.isInteger(stepValue) && stepValue >= 0 ? stepValue : 0
   const selectedTest = DISPLAY_TESTS.find((test) => test.id === patternId)
-  const title = isFullCheck ? 'Full check · screen step' : isGuided ? 'Display check' : selectedTest?.title ?? patternName(patternId)
-  const duration = isFullCheck ? 'Step 1 of 2 · about 3 min' : isGuided ? 'About 3 minutes' : (selectedTest?.duration ?? 'About 30 seconds')
+  const title = isFullCheck ? 'Display patterns' : isGuided ? 'Display check' : selectedTest?.title ?? patternName(patternId)
+  const duration = isFullCheck ? 'Step 1 of 7 · about 3 min' : isGuided ? 'About 3 minutes' : (selectedTest?.duration ?? 'About 30 seconds')
 
   const begin = async () => {
     let inlineFallback = false
@@ -150,13 +167,17 @@ export function DisplayPreflight() {
     }
     const query = new URLSearchParams({ mode: isGuided ? 'guided' : 'single', test: patternId })
     if (isFullCheck) query.set('flow', 'full')
+    if (reportId) query.set('report', reportId)
+    if (sessionId) query.set('session', sessionId)
+    if (isFullCheck) query.set('step', String(guidedStep))
+    if (returnToPhone) query.set('return', 'phone')
     if (inlineFallback) query.set('fullscreen', 'inline')
     navigate(`/tests/display/player?${query.toString()}`)
   }
 
   return (
     <div className="page-stack preflight-page">
-      <button className="back-link" onClick={() => navigate(isFullCheck ? '/tests/full' : '/tests/display')}><ArrowLeft size={15} /> {isFullCheck ? 'Back to full check' : 'Back to Display Lab'}</button>
+      <button className="back-link" onClick={() => navigate(isFullCheck && reportId ? `/tests/full?report=${encodeURIComponent(reportId)}&step=${guidedStep}${returnToPhone ? '&return=phone' : ''}` : returnToPhone && (reportId || sessionId) ? `/tests/inspection/phone?session=${encodeURIComponent(reportId || sessionId!)}` : reportId ? `/tests?session=${encodeURIComponent(reportId)}` : isFullCheck ? '/tests/full' : '/tests/display')}><ArrowLeft size={15} /> {isFullCheck ? 'Back to guided check' : returnToPhone ? 'Back to phone inspection' : reportId ? 'Back to inspection' : 'Back to Display tests'}</button>
       <div className="preflight-card">
         <div className="preflight-visual" aria-hidden="true">
           <div className="preflight-screen">
@@ -165,11 +186,15 @@ export function DisplayPreflight() {
           <span className="preflight-visual-label">Pattern preview</span>
         </div>
         <div className="preflight-content">
-          <div className="eyebrow">{isFullCheck ? 'FULL CHECK · STEP 1 OF 2' : 'DISPLAY CHECK'}</div>
+          <div className="eyebrow">{isFullCheck ? 'SMART CHECK · STEP 1 OF 7' : 'DISPLAY CHECK'}</div>
           <h1>{title}</h1>
           <p className="preflight-lede">{isGuided
             ? 'Move through the patterns at your own pace. Skip or repeat any screen.'
             : selectedTest?.description ?? 'Look at the pattern and note anything you notice.'}</p>
+
+          <div className="button-row preflight-actions">
+            <button className="button button-primary button-large" onClick={begin}>{isFullCheck ? 'Start screen step' : 'Start check'} <ArrowRight size={18} /></button>
+          </div>
 
           <div className="preflight-facts">
             <div><Clock3 size={17} /><span>{duration}</span></div>
@@ -177,19 +202,14 @@ export function DisplayPreflight() {
           </div>
 
           <div className="preflight-instructions">
-            <h2>A few tips</h2>
+            <h2>Before you start</h2>
             <ol>
-              <li>Set brightness on your device. The browser can’t change it.</li>
-              <li>Look over the whole screen, including the edges.</li>
-              <li>Use the controls to move on or leave whenever you like.</li>
+              <li>Set your screen brightness.</li>
+              <li>Look across the screen, including the edges.</li>
             </ol>
           </div>
 
-          <div className="preflight-note"><Info size={16} /><span>{isGuided ? 'Browser rendering is not a calibrated measurement of panel condition.' : selectedTest?.limitation ?? 'Browser rendering is not a calibrated measurement of panel condition.'} Fullscreen is requested when you start; if it is denied or unavailable, the check continues inline. Browser or system controls may remain visible in fullscreen.</span></div>
-          <div className="button-row preflight-actions">
-            <button className="button button-primary button-large" onClick={begin}>{isFullCheck ? 'Start screen step' : 'Start check'} <ArrowRight size={18} /></button>
-            <button className="button button-ghost" onClick={() => navigate('/tests/display')}>Back</button>
-          </div>
+          <div className="preflight-note"><Info size={16} /><span>{isGuided ? 'This is a visual check. Your browser cannot measure panel condition.' : selectedTest?.limitation ?? 'This is a visual check. Your browser cannot measure panel condition.'}</span></div>
         </div>
       </div>
     </div>
@@ -201,7 +221,7 @@ function PlayerObservation({ onSave, onCancel, saving, error }: { onSave: (choic
   const [note, setNote] = useState('')
   return (
     <div className="player-modal-scrim">
-      <section className="player-observation" role="dialog" aria-modal="true" aria-labelledby="observation-title">
+      <AccessibleDialog className="player-observation" titleId="observation-title" onClose={onCancel}>
         <div className="observation-mark"><Eye size={19} /></div>
         <div className="eyebrow">YOUR OBSERVATION</div>
         <h2 id="observation-title">What did you notice?</h2>
@@ -229,7 +249,7 @@ function PlayerObservation({ onSave, onCancel, saving, error }: { onSave: (choic
           <button className="button button-ghost" onClick={onCancel}>Keep testing</button>
         </div>
         <span className="observation-local"><ShieldCheck size={13} /> Saved only on this device</span>
-      </section>
+      </AccessibleDialog>
     </div>
   )
 }
@@ -239,10 +259,16 @@ export function DisplayPlayer() {
   const [searchParams] = useSearchParams()
   const guided = searchParams.get('mode') === 'guided'
   const fullCheck = searchParams.get('flow') === 'full'
+  const reportId = searchParams.get('report')
+  const sessionId = searchParams.get('session')
+  const returnToPhone = searchParams.get('return') === 'phone'
+  const stepValue = Number(searchParams.get('step'))
+  const guidedStep = Number.isInteger(stepValue) && stepValue >= 0 ? stepValue : 0
   const testId = searchParams.get('test') || 'solid-colors'
   const slides = useMemo(() => guided ? GUIDED_SLIDES : slidesForTest(testId), [guided, testId])
   const [index, setIndex] = useState(0)
   const [showControls, setShowControls] = useState(true)
+  const [controlsFocused, setControlsFocused] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
   const [showObservation, setShowObservation] = useState(false)
   const [showExitConfirm, setShowExitConfirm] = useState(false)
@@ -251,19 +277,35 @@ export function DisplayPlayer() {
     ? 'Fullscreen was denied or is unavailable. This check is running inline; use the fullscreen control to try again.'
     : '')
   const [zoom, setZoom] = useState(1)
-  const [paused, setPaused] = useState(false)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(prefersReducedMotionByDefault)
+  const [motionSpeedIndex, setMotionSpeedIndex] = useState(1)
+  const [paused, setPaused] = useState(prefersReducedMotionByDefault)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const playerRef = useRef<HTMLDivElement>(null)
+  const fullscreenControlRef = useRef<HTMLButtonElement>(null)
   const startedAt = useRef(new Date().toISOString())
   const controlsTimer = useRef<number | undefined>(undefined)
   const lastWasFullscreen = useRef(Boolean(document.fullscreenElement))
   const activeSlide: DisplaySlide = slides[Math.min(index, Math.max(slides.length - 1, 0))] ?? DISPLAY_SLIDES[0]!
+  const motionDurationMs = MOTION_SPEEDS[motionSpeedIndex]?.durationMs ?? MOTION_SPEEDS[1].durationMs
   const viewedSlides = useRef(new Set<string>())
 
   useEffect(() => {
     viewedSlides.current.add(activeSlide.id)
   }, [activeSlide.id])
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const updateReducedMotion = () => {
+      setPrefersReducedMotion(reducedMotionQuery.matches)
+      if (reducedMotionQuery.matches) setPaused(true)
+    }
+    updateReducedMotion()
+    reducedMotionQuery.addEventListener?.('change', updateReducedMotion)
+    return () => reducedMotionQuery.removeEventListener?.('change', updateReducedMotion)
+  }, [])
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -280,26 +322,37 @@ export function DisplayPlayer() {
   }, [])
 
   useEffect(() => {
-    if (!showControls || showHelp || showObservation || showExitConfirm) return
+    if (!showControls || controlsFocused || showHelp || showObservation || showExitConfirm) return
     window.clearTimeout(controlsTimer.current)
     controlsTimer.current = window.setTimeout(() => setShowControls(false), 4200)
     return () => window.clearTimeout(controlsTimer.current)
-  }, [showControls, showHelp, showObservation, showExitConfirm, index])
+  }, [showControls, controlsFocused, showHelp, showObservation, showExitConfirm, index])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (showHelp) { setShowHelp(false); return }
-        if (showObservation) return
+        if (showHelp || showObservation || showExitConfirm) return
         setShowExitConfirm(true)
+        return
       }
-      if (event.key === 'ArrowRight') { setIndex((value) => Math.min(slides.length - 1, value + 1)); setShowControls(true) }
-      if (event.key === 'ArrowLeft') { setIndex((value) => Math.max(0, value - 1)); setShowControls(true) }
+      if (showHelp || showObservation || showExitConfirm) return
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"]'))) return
+      if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        setIndex((value) => Math.min(slides.length - 1, value + 1))
+        setShowControls(true)
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        setIndex((value) => Math.max(0, value - 1))
+        setShowControls(true)
+      }
       if (event.key === ' ' && activeSlide.kind === 'motion') { event.preventDefault(); setPaused((value) => !value) }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeSlide.kind, showHelp, showObservation, slides.length])
+  }, [activeSlide.kind, showExitConfirm, showHelp, showObservation, slides.length])
 
   useEffect(() => {
     let sentinel: { release: () => Promise<void> } | undefined
@@ -345,6 +398,22 @@ export function DisplayPlayer() {
 
   const revealControls = () => {
     if (!showControls) setShowControls(true)
+  }
+
+  const keepControlsVisibleWhileFocused = () => {
+    window.clearTimeout(controlsTimer.current)
+    setControlsFocused(true)
+    setShowControls(true)
+  }
+
+  const resumeControlsAutoHide = (event: FocusEvent<HTMLDivElement>) => {
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+    setControlsFocused(false)
+  }
+
+  const revealControlsForKeyboard = () => {
+    setShowControls(true)
+    window.requestAnimationFrame(() => fullscreenControlRef.current?.focus())
   }
 
   const requestPlayerFullscreen = async () => {
@@ -396,7 +465,15 @@ export function DisplayPlayer() {
 
   const exitPlayer = async () => {
     await leavePlayerFullscreen(false)
-    navigate(fullCheck ? '/tests/full' : '/tests/display')
+    if (fullCheck && (reportId || sessionId)) {
+      const query = new URLSearchParams({ report: reportId || sessionId!, step: String(guidedStep) })
+      if (returnToPhone) query.set('return', 'phone')
+      navigate(`/tests/full?${query.toString()}`)
+      return
+    }
+    navigate(returnToPhone && (reportId || sessionId)
+      ? `/tests/inspection/phone?session=${encodeURIComponent(reportId || sessionId!)}`
+      : sessionId ? `/tests?session=${encodeURIComponent(sessionId)}` : fullCheck ? '/tests/full' : '/tests/display')
   }
 
   const saveObservation = async (choice: 'clear' | 'issue' | 'unsure', note: string) => {
@@ -404,32 +481,51 @@ export function DisplayPlayer() {
     setSaveError('')
     const status = choice === 'clear' ? 'passed' : choice === 'issue' ? 'attention' : 'inconclusive'
     const observationText = choice === 'clear'
-      ? 'User reported no visible issue.'
+      ? 'User impression: no visible issue noticed.'
       : choice === 'issue'
-        ? `User reported noticing something.${note.trim() ? ` Note: ${note.trim()}` : ''}`
-        : 'User was not sure whether anything looked unusual.'
+        ? `User impression: something was noticed.${note.trim() ? ` Note: ${note.trim()}` : ''}`
+        : 'User impression: unsure whether anything looked unusual.'
     const title = guided ? 'Display check' : patternName(testId)
     const recordedAt = new Date().toISOString()
     const renderedPatterns = slides.filter((slide) => viewedSlides.current.has(slide.id)).map((slide) => slide.label)
+    const evidenceSummary = `Patterns shown by this app: ${renderedPatterns.join(', ') || activeSlide.label}. The browser did not inspect the physical panel.`
     const result = createResult({
       testId: guided ? 'display.guided' : `display.${testId}`,
       title,
       category: 'display',
       status,
+      evidenceStatus: 'complete',
+      evidenceSummary,
       startedAt: startedAt.current,
       observations: [
-        { source: 'browser', text: `Pattern output shown by the app in this session: ${renderedPatterns.join(', ') || activeSlide.label}. This confirms browser-rendered content only; the browser did not inspect the physical panel.`, recordedAt },
-        { source: 'user', text: observationText, recordedAt },
+        { source: 'browser', text: evidenceSummary, recordedAt },
+        { source: 'user', kind: 'impression', text: observationText, recordedAt },
       ],
-
       limitations: [activeSlide.limitation, 'Visual screen condition is reported by the user; the browser does not diagnose panel defects.'],
     })
     try {
-      const report = createReport([result], fullCheck ? 'Full check · in progress' : undefined)
+      let report = reportId ? await getReport(reportId) : undefined
+      if (reportId && !report) throw new Error('The inspection report could not be found.')
+      if (report) {
+        report = { ...report, results: [...report.results, result] }
+      } else {
+        report = createReport([result], fullCheck ? 'Smart device health check' : undefined)
+      }
+      if (fullCheck && !report.sessionType) {
+        report = { ...report, sessionType: 'full_check', sessionStatus: 'in_progress' }
+      }
       await saveReport(report)
       await leavePlayerFullscreen(false)
       if (fullCheck) {
-        navigate(`/tests/touch/grid?flow=full&report=${encodeURIComponent(report.id)}`)
+        const nextStep = new URLSearchParams({ report: report.id, step: String(guidedStep + 1) })
+        if (returnToPhone) nextStep.set('return', 'phone')
+        navigate(`/tests/full?${nextStep.toString()}`)
+        return
+      }
+      if (report.sessionType === 'inspection') {
+        navigate(returnToPhone
+          ? `/tests/inspection/phone?session=${encodeURIComponent(report.id)}`
+          : `/tests?session=${encodeURIComponent(report.id)}`)
         return
       }
       navigate(`/reports/${report.id}`)
@@ -442,16 +538,16 @@ export function DisplayPlayer() {
   return (
     <div className="display-player" ref={playerRef} onClick={revealControls}>
       <div className="player-pattern-stage" key={activeSlide.id}>
-        <PatternView slide={activeSlide} zoom={zoom} paused={paused} />
+        <PatternView slide={activeSlide} zoom={zoom} paused={paused} motionDurationMs={motionDurationMs} />
       </div>
 
-      <div className={`player-top-controls ${showControls ? 'controls-visible' : 'controls-hidden'}`}>
+      <div className={`player-top-controls ${showControls ? 'controls-visible' : 'controls-hidden'}`} onFocusCapture={keepControlsVisibleWhileFocused} onBlurCapture={resumeControlsAutoHide}>
         <div className="player-session-label">
           <div className="player-mark"><span /><span /><span /><span /></div>
-          <div><span>TESTMYDEVICE</span><small>{fullCheck ? 'FULL CHECK · SCREEN' : guided ? 'GUIDED DISPLAY' : 'DISPLAY CHECK'}</small></div>
+          <div><span>TESTMYDEVICE</span><small>{fullCheck ? `SMART CHECK · STEP ${guidedStep + 1} OF 7` : guided ? 'GUIDED DISPLAY' : 'DISPLAY CHECK'}</small></div>
         </div>
         <div className="player-pattern-pill" aria-label={`Current pattern: ${activeSlide.label}`}><b>{activeSlide.label}</b></div>
-        <button className="player-fullscreen" type="button" onClick={(event) => { event.stopPropagation(); togglePlayerFullscreen() }} aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'} title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}>{isFullscreen ? <Minimize size={17} /> : <Expand size={17} />}<span>{isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}</span></button>
+        <button ref={fullscreenControlRef} className="player-fullscreen" type="button" onClick={(event) => { event.stopPropagation(); togglePlayerFullscreen() }} aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'} title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}>{isFullscreen ? <Minimize size={17} /> : <Expand size={17} />}<span>{isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}</span></button>
         <button className="player-exit" onClick={(event) => { event.stopPropagation(); setShowExitConfirm(true) }} aria-label="Exit display test"><X size={17} /><span>Exit</span></button>
       </div>
 
@@ -459,7 +555,7 @@ export function DisplayPlayer() {
         <div className="inline-mode-notice" role="status"><Expand size={14} /><span>{inlineNotice}</span></div>
       )}
 
-      <div className={`player-bottom-controls ${showControls ? 'controls-visible' : 'controls-hidden'}`} onClick={(event) => event.stopPropagation()}>
+      <div className={`player-bottom-controls ${showControls ? 'controls-visible' : 'controls-hidden'}`} onClick={(event) => event.stopPropagation()} onFocusCapture={keepControlsVisibleWhileFocused} onBlurCapture={resumeControlsAutoHide}>
         <button className="player-tool" onClick={() => setShowHelp(true)}><CircleHelp size={16} /><span>Instructions</span></button>
         <div className="player-navigation">
           <button className="player-round-button" onClick={() => moveSlide(-1)} disabled={index === 0} aria-label="Previous pattern"><ChevronLeft size={19} /></button>
@@ -467,6 +563,7 @@ export function DisplayPlayer() {
           {(activeSlide.kind === 'pixel-grid' || activeSlide.kind === 'checkerboard') && <button className="player-round-button player-zoom" onClick={() => setZoom((value) => Math.max(0.6, value - 0.2))} aria-label="Zoom out"><ZoomOut size={16} /></button>}
           {(activeSlide.kind === 'pixel-grid' || activeSlide.kind === 'checkerboard') && <button className="player-round-button player-zoom" onClick={() => setZoom((value) => Math.min(2, value + 0.2))} aria-label="Zoom in"><ZoomIn size={16} /></button>}
           {activeSlide.kind === 'motion' && <button className="player-round-button" onClick={() => setPaused((value) => !value)} aria-label={paused ? 'Resume motion' : 'Pause motion'}>{paused ? <Play size={16} /> : <Pause size={16} />}</button>}
+          {activeSlide.kind === 'motion' && <label className="player-motion-speed"><Gauge size={15} aria-hidden="true" /><span>Speed</span><select aria-label="Motion sweep speed" value={motionSpeedIndex} onChange={(event) => setMotionSpeedIndex(Number(event.target.value))}>{MOTION_SPEEDS.map((speed, speedIndex) => <option key={speed.label} value={speedIndex}>{speed.label}</option>)}</select></label>}
           {index < slides.length - 1 ? (
             <button className="player-round-button" onClick={() => moveSlide(1)} aria-label="Next pattern"><ChevronRight size={19} /></button>
           ) : (
@@ -476,24 +573,25 @@ export function DisplayPlayer() {
         <button className="player-tool player-brightness" onClick={() => setShowHelp(true)}><Sun size={16} /><span>Adjust brightness manually</span></button>
       </div>
 
-      {!showControls && <button className="player-show-controls" onClick={(event) => { event.stopPropagation(); setShowControls(true) }}>Tap for controls <span>↗</span></button>}
+      {!showControls && <button className="player-show-controls" aria-label="Show display test controls" onClick={(event) => { event.stopPropagation(); revealControlsForKeyboard() }}>Show controls <span aria-hidden="true">↗</span></button>}
 
       {showHelp && (
         <div className="player-modal-scrim" onClick={(event) => { if (event.target === event.currentTarget) setShowHelp(false) }}>
-          <section className="player-help-panel" role="dialog" aria-modal="true" aria-labelledby="player-help-title">
+          <AccessibleDialog className="player-help-panel" titleId="player-help-title" onClose={() => setShowHelp(false)}>
             <button className="modal-close" onClick={() => setShowHelp(false)} aria-label="Close instructions"><X size={18} /></button>
             <div className="eyebrow">DISPLAY CHECK</div>
             <h2 id="player-help-title">{activeSlide.label}</h2>
             <p>{activeSlide.limitation}</p>
-            <div className="help-tip"><Sun size={16} /><span>Set brightness on the phone itself. Keep it comfortable; the browser can’t control your screen brightness.</span></div>
+            {activeSlide.kind === 'motion' && prefersReducedMotion && <p className="motion-preference-note">Reduced motion is enabled; the motion pattern starts paused. Use the motion control if you want to resume it.</p>}
+            <div className="help-tip"><Sun size={16} /><span>Adjust brightness on the phone itself. The browser can’t change it.</span></div>
             <button className="button button-primary" onClick={() => setShowHelp(false)}>Back to pattern</button>
-          </section>
+          </AccessibleDialog>
         </div>
       )}
 
       {showExitConfirm && (
         <div className="player-modal-scrim">
-          <section className="player-help-panel exit-panel" role="dialog" aria-modal="true" aria-labelledby="exit-title">
+          <AccessibleDialog className="player-help-panel exit-panel" titleId="exit-title" onClose={() => setShowExitConfirm(false)}>
             <div className="exit-icon"><X size={18} /></div>
             <div className="eyebrow">END SESSION</div>
             <h2 id="exit-title">Leave this check?</h2>
@@ -502,7 +600,7 @@ export function DisplayPlayer() {
               <button className="button button-primary" onClick={() => void exitPlayer()}>Leave check</button>
               <button className="button button-ghost" onClick={() => setShowExitConfirm(false)}>Keep testing</button>
             </div>
-          </section>
+          </AccessibleDialog>
         </div>
       )}
 

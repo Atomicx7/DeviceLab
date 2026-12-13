@@ -1,5 +1,5 @@
 import type { InspectionReport, TestResult } from '../../core/types'
-import { formatDate, reportTitle, shortReportId, STATUS_LABELS } from '../../core/report'
+import { formatDate, observationLabel, reportTitle, shortReportId, STATUS_LABELS } from '../../core/report'
 
 const MEASUREMENT_LABELS: Record<string, string> = {
   pointerEvents: 'Pointer events',
@@ -16,8 +16,8 @@ const MEASUREMENT_LABELS: Record<string, string> = {
   sampledPoints: 'Sampled points',
   sampledDistanceCssPx: 'Sampled path distance (CSS px)',
   movesWithoutActiveStroke: 'Moves without active stroke',
-  pointerCellsTouched: 'Pointer cells reached',
-  pointerCellsUntouched: 'Pointer cells not reached',
+  pointerCellsTouched: 'Touch squares reached',
+  pointerCellsUntouched: 'Touch squares not reached',
   rowsFullyCovered: 'Rows fully covered',
   columnsFullyCovered: 'Columns fully covered',
   keyboardCellsMarked: 'Keyboard cells marked',
@@ -29,15 +29,44 @@ const MEASUREMENT_LABELS: Record<string, string> = {
   topRightCornerObserved: 'Top-right corner',
   bottomLeftCornerObserved: 'Bottom-left corner',
   bottomRightCornerObserved: 'Bottom-right corner',
-  pointerZonesObserved: 'Pointer zones reached',
+  pointerZonesObserved: 'Touch areas reached',
   keyboardZonesMarked: 'Keyboard zones marked',
   maxSimultaneousPointers: 'Max simultaneous pointers',
-  maxSimultaneousTouchPointers: 'Max simultaneous touch pointers',
+  maxSimultaneousTouchPointers: 'Max simultaneous touch points',
   simultaneousPointerIdsObserved: 'Two pointer IDs together',
   simultaneousTouchPointerIdsObserved: 'Two touch IDs together',
   firstConcurrentPointerIds: 'First concurrent pointer IDs',
   firstConcurrentTouchPointerIds: 'First concurrent touch IDs',
   pointerIdsObserved: 'Pointer IDs seen',
+  speakerApiAvailable: 'Speaker audio API available',
+  microphoneApiAvailable: 'Microphone APIs available',
+  cameraApiAvailable: 'Camera API available',
+  sensorsApiAvailable: 'Sensor APIs available',
+  toneFrequenciesHz: 'Tone frequencies (Hz)',
+  toneCount: 'Generated tone count',
+  toneDurationMs: 'Tone duration (ms)',
+  captureDurationMs: 'Capture duration (ms)',
+  peakInputDbfs: 'Peak microphone input (dBFS)',
+  analysisFrames: 'Microphone analysis frames',
+  vibrationApiAvailable: 'Vibration API available',
+  patternAccepted: 'Vibration request accepted',
+  patternMs: 'Vibration pattern timing (ms)',
+  requestedFacingMode: 'Requested camera direction',
+  reportedFacingMode: 'Browser-reported camera direction',
+  videoTrackState: 'Video track state',
+  videoWidth: 'Reported video width (px)',
+  videoHeight: 'Reported video height (px)',
+  reportedFrameRate: 'Reported frame rate (fps)',
+  barometerAvailable: 'Barometer API available',
+  magnetometerAvailable: 'Magnetometer API available',
+  ambientLightAvailable: 'Ambient-light API available',
+  motionEventsAvailable: 'Motion events available',
+  motionSamples: 'Motion samples',
+  stepLikeMovements: 'Step-like movement events',
+  pressureHpa: 'Reported pressure (hPa)',
+  relativeHeightEstimateM: 'Relative height estimate (m)',
+  magneticMagnitudeMicrotesla: 'Magnetic field magnitude (µT)',
+  illuminanceLux: 'Reported illuminance (lux)',
 }
 
 function resultLabel(result: TestResult): string {
@@ -63,7 +92,7 @@ export async function exportReportPdf(report: InspectionReport): Promise<void> {
     pdf.setFont('courier', 'normal')
     pdf.setFontSize(7)
     pdf.setTextColor(81, 70, 108)
-    pdf.text('TESTMYDEVICE / BROWSER INPUT REPORT', margin, pageHeight - 8)
+    pdf.text('TESTMYDEVICE / BROWSER-ASSISTED CHECK REPORT', margin, pageHeight - 8)
     pdf.text(shortReportId(report.id), pageWidth - margin, pageHeight - 8, { align: 'right' })
   }
 
@@ -118,6 +147,8 @@ export async function exportReportPdf(report: InspectionReport): Promise<void> {
   y += 7
   addParagraph(`${report.device.platform} · ${report.device.browser} · ${report.device.language}`, { size: 10, bold: true })
   addParagraph(`Screen ${report.device.screenWidth} × ${report.device.screenHeight} CSS px · viewport ${report.device.viewportWidth} × ${report.device.viewportHeight} CSS px · pixel ratio ${report.device.pixelRatio.toFixed(2)}× · ${report.device.orientation}`, { size: 9, color: [81, 70, 108] })
+  if (report.context) addParagraph(`INSPECTION CONTEXT: ${report.context}`, { size: 9, color: [81, 70, 108] })
+  if (report.sessionStatus === 'in_progress') addParagraph('SESSION STATUS: In progress. This report contains results saved so far.', { size: 9, color: [81, 70, 108] })
   y += 3
 
   pdf.setFont('courier', 'bold')
@@ -149,8 +180,13 @@ export async function exportReportPdf(report: InspectionReport): Promise<void> {
     pdf.text(statusLines, pageWidth - margin - 5, y + 1, { align: 'right' })
     y += headingHeight + 2
 
+    if (result.category === 'manual') {
+      addParagraph(`USER-REPORTED ONLY: ${result.evidenceSummary ?? 'No browser measurement was made for this hands-on checklist item.'}`, { size: 9, bold: true, color: [81, 70, 108] })
+    } else if (result.evidenceStatus) {
+      addParagraph(`BROWSER TASK EVIDENCE (${result.evidenceStatus.replaceAll('_', ' ').toUpperCase()}): ${result.evidenceSummary ?? 'Recorded separately from the user impression.'}`, { size: 9, bold: true, color: [33, 22, 55] })
+    }
     for (const observation of result.observations) {
-      const sourceLabel = observation.source === 'user' ? 'YOUR IMPRESSION' : 'BROWSER OBSERVATION'
+      const sourceLabel = observationLabel(observation)
       addParagraph(`${sourceLabel}: ${observation.text}`, { size: 9, indent: 4, color: observation.source === 'user' ? [57, 47, 76] : [33, 22, 55] })
     }
     if (result.measurements && Object.keys(result.measurements).length > 0) {
@@ -168,7 +204,7 @@ export async function exportReportPdf(report: InspectionReport): Promise<void> {
   pdf.setLineWidth(0.5)
   pdf.line(margin, y, pageWidth - margin, y)
   y += 7
-  addParagraph('This report keeps browser observations separate from your own note. It is not a hardware certification or a guarantee of device condition.', { size: 8, color: [81, 70, 108] })
+  addParagraph('Browser task evidence and the user impression are separate. These checks cover browser-rendered patterns, received input, and selected browser API outputs; they do not certify physical hardware condition or guarantee device health.', { size: 8, color: [81, 70, 108] })
   drawFooter()
 
   const fileDate = new Date(report.createdAt).toISOString().slice(0, 10)

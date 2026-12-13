@@ -1,6 +1,8 @@
 # Pocket Lab — optional experiment specification
 
-**Status:** Approved as an optional, permission-gated extension to TestMyDevice; not part of the core screen/touch diagnostic workflow.
+**Status:** Optional, permission-gated experiment mode at `/pocket-lab`; separate from the reportable browser-assisted device checks.
+
+This specification covers the Pocket Lab experiments and Metal Detector game. The shared microphone and sensor panels also have report mode on `/tests/device/microphone` and `/tests/device/sensors`; those checks may save aggregate browser observations and a separate user impression to a local report. Neither mode records raw audio or video. See the [Product specification](PRODUCT_SPEC.md) for reportable-check behavior.
 
 ## Why these tools
 
@@ -31,7 +33,7 @@ Browser sensor APIs are uneven across devices and browsers. Pressure, magnetomet
 - Show magnetometer strength in µT as a device-axis reading, not a compass bearing. Let the user reset the baseline.
 - Show ambient light in browser-reported lux with broad illustrative ranges only.
 - Infer a short-session step cadence estimate from motion while the page is visible. It is not a reliable pedometer, medical reading, or background step tracker.
-- Stop every native sensor and remove motion listeners when stopped, hidden, exited, or unmounted. Stop ends capture; the last displayed readings may remain in panel memory until the user leaves the panel or starts a new sweep. No report, PDF, storage, or network request receives them.
+- Stop every native sensor and remove motion listeners when stopped, hidden, exited, or unmounted. Stop ends capture; the last displayed readings may remain in panel memory until the user leaves the panel or starts a new sweep. In Pocket Lab experiment mode, no report, PDF, storage, or network request receives these readings. The separate device-check report mode may save aggregate values with the user's impression, never raw sensor streams.
 
 ### Tilt + field explorer
 
@@ -42,17 +44,18 @@ Browser sensor APIs are uneven across devices and browsers. Pressure, magnetomet
 
 ### Arcade Metal Detector game
 
-- Feature **Metal Detector** as the first/featured game in `/play` and link directly to it from Home. Keep a clear on-screen note that it is a game, not a real metal detector. It uses Magnetometer only after the player taps **Start metal detector game**.
-- Start from a fresh baseline; moving near a small magnet can trigger playful field pings. Show a short timer, count, and live relative µT change. Do not suggest direction, distance, metal type, or object location.
-- Use relative field changes only; never claim object detection, and never use it to find utilities or guide drilling.
-- It is a game, not a diagnostic. Do not create or update reports, persist scores/readings, or request microphone/camera access. Stop the sensor on Stop, hidden page, page exit, route change, and unmount.
+- Feature **Metal Detector** as the first/featured game in `/play` and link directly to it from Home. Keep a clear on-screen note that it is a game, not a real metal detector.
+- Prefer the Generic Sensor Magnetometer after the player taps **Start game**. Calibrate from initial samples and show relative field changes in µT, not absolute strength or object location.
+- If Magnetometer is not exposed, use DeviceOrientationEvent only when available and after its permission request. Label this fallback as compass heading changes in degrees; warn that turning the phone also changes the reading. If Magnetometer exists but fails to start, offer a separate, user-activated compass fallback.
+- Report unsupported APIs, blocked permissions, insecure contexts, and missing startup readings without implying that the phone lacks hardware. Never claim metal detection, direction, distance, metal type, or object location; do not use it to find utilities or guide drilling.
+- It is a game, not a diagnostic. Do not create or update reports, persist scores/readings, or request microphone/camera access. Stop sensors and listeners on Stop, hidden page, page exit, route change, and unmount.
 
 ## Permission and privacy rules
 
 1. Rendering Home, opening `/pocket-lab`, and switching panels request no microphone or motion permission and start no sensor.
 2. A distinct user gesture starts each tool. Explain why its permission is needed before requesting it; a denial leaves the rest of the application usable.
 3. Require HTTPS or localhost where the browser requires a secure context. Do not proxy sensor data or add a backend.
-4. Keep readings in memory only. Do not add them to local reports/PDFs, local storage, service-worker caches, analytics, or logs.
+4. In Pocket Lab experiment mode, keep readings in memory only. Do not add them to local reports/PDFs, local storage, service-worker caches, analytics, or logs. Report-mode device checks are separate and persist only aggregate readings plus sourced observations locally.
 5. Stop access on explicit Stop, `visibilitychange` to hidden, `pagehide`, route change, and unmount. Re-entry requires another explicit tap.
 6. Support keyboard operation, visible focus, screen-reader labels for live status, and reduced-motion behavior.
 
@@ -65,7 +68,7 @@ Browser sensor APIs are uneven across devices and browsers. Pressure, magnetomet
 | P-03 | The live meter is labeled dBFS, not dB SPL, and explicitly says mic-relative readings are not calibrated loudness. |
 | P-04 | Each sensor displays an unsupported/blocked/waiting state honestly; available metrics use their source units and do not turn absence into a negative test result. |
 | P-05 | Pressure-derived height is relative and qualified; cadence is a short, motion-inferred estimate; lux and magnetic field are browser-reported. |
-| P-06 | Tilt values are relative; the field explorer and arcade game state they show magnetic-field changes, not dependable metal/object detection, and must not guide utility checks or drilling. |
-| P-07 | Sensors and event listeners stop on Stop, hidden page, page exit, route change, and unmount. No reading enters reports, persistent storage, caches, or network requests. |
+| P-06 | Tilt values are relative; the field explorer and arcade game distinguish relative magnetic-field changes from compass heading changes, make no metal/object claim, and must not guide utility checks or drilling. |
+| P-07 | Sensors and event listeners stop on Stop, hidden page, page exit, route change, and unmount. In Pocket Lab experiment mode, no reading enters reports, persistent storage, caches, or network requests. Separate `/tests/device/sensors` report mode may save aggregate readings and a sourced user impression locally. |
 | P-08 | All panels remain usable at 320 CSS px, with keyboard-visible focus, clear permission/error copy, and reduced-motion handling. |
-| P-09 | Metal Detector is the featured sensor game, starts the magnetometer only after a tap, stops on every exit path, and never writes scores or readings to a report or persistent storage. The Play page places Sound Meter, Sensor Readings, and Field Explorer links directly below Star Catch. |
+| P-09 | Metal Detector is the featured sensor game; direct magnetometer sampling starts only after a tap, and an optional compass fallback requests orientation permission explicitly and labels heading changes in degrees. Sensor startup failures and unsupported states are clear; all listeners stop on every exit path; no scores/readings reach reports or persistent storage. The Play page places Sound Meter, Sensor Readings, and Field Explorer links directly below Star Catch. |

@@ -6,10 +6,14 @@ export type TestStatus =
   | 'failed'
   | 'inconclusive'
   | 'unsupported'
+  | 'permission_denied'
+  | 'skipped'
+  /** Retained for older reports; new user-initiated omissions use `skipped`. */
   | 'not_run'
 
 export type ObservationSource = 'browser' | 'user'
-export type TestCategory = 'display' | 'touch' | 'device'
+export type ObservationKind = 'impression' | 'action' | 'note'
+export type TestCategory = 'display' | 'touch' | 'device' | 'manual'
 
 export interface DeviceSnapshot {
   browser: string
@@ -33,15 +37,31 @@ export interface DeviceSnapshot {
 
 export interface TestObservation {
   source: ObservationSource
+  /** Older user observations omit this field and are treated as impressions. */
+  kind?: ObservationKind
   text: string
   recordedAt: string
 }
+
+export type EvidenceStatus =
+  | 'complete'
+  | 'incomplete'
+  | 'not_applicable'
+  | 'permission_denied'
+  | 'skipped'
+  | 'failed'
+export type InspectionSessionType = 'inspection' | 'full_check'
+export type InspectionSessionStatus = 'in_progress' | 'complete'
 
 export interface TestResult {
   testId: string
   title: string
   category: TestCategory
+  /** A plain-language outcome, never a hardware verdict. User impressions remain source-labeled observations. */
   status: TestStatus
+  /** Browser-observed task completion, kept separate from the user's impression. */
+  evidenceStatus?: EvidenceStatus
+  evidenceSummary?: string
   startedAt: string
   completedAt: string
   observations: TestObservation[]
@@ -56,6 +76,10 @@ export interface InspectionReport {
   device: DeviceSnapshot
   results: TestResult[]
   label?: string
+  context?: string
+  sessionType?: InspectionSessionType
+  sessionStatus?: InspectionSessionStatus
+  inspectionProfile?: 'pre_purchase_phone'
 }
 
 export interface CapabilityResult {

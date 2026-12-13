@@ -9,6 +9,7 @@ export interface DisplaySlide {
   group: string
   kind: PatternKind
   color?: string
+  orientation?: 'horizontal' | 'vertical'
   limitation: string
 }
 
@@ -29,10 +30,11 @@ export const DISPLAY_SLIDES: DisplaySlide[] = [
   { id: 'green', label: 'Green', group: 'Solid colors', kind: 'solid', color: '#00FF00', limitation: 'Browser output is not a calibrated measurement of panel color.' },
   { id: 'blue', label: 'Blue', group: 'Solid colors', kind: 'solid', color: '#0000FF', limitation: 'Browser output is not a calibrated measurement of panel color.' },
   { id: 'grayscale', label: 'Gray steps', group: 'Uniformity', kind: 'grayscale', limitation: 'Subtle differences can be affected by brightness and ambient light.' },
-  { id: 'gradient', label: 'Gradient', group: 'Color', kind: 'gradient', limitation: 'A browser cannot determine whether visible banding comes from the panel or image processing.' },
+  { id: 'gradient-horizontal', label: 'Horizontal gradient', group: 'Gradient', kind: 'gradient', orientation: 'horizontal', limitation: 'A browser cannot determine whether visible banding comes from the panel or image processing.' },
+  { id: 'gradient-vertical', label: 'Vertical gradient', group: 'Gradient', kind: 'gradient', orientation: 'vertical', limitation: 'A browser cannot determine whether visible banding comes from the panel or image processing.' },
   { id: 'checkerboard', label: 'Checkerboard', group: 'Contrast', kind: 'checkerboard', limitation: 'Scaling and display processing affect the apparent pattern size.' },
   { id: 'pixel-grid', label: 'Fine grid', group: 'Pixel inspection', kind: 'pixel-grid', limitation: 'CSS pixels do not map one-to-one to physical display pixels on every device.' },
-  { id: 'motion', label: 'Motion', group: 'Motion', kind: 'motion', limitation: 'This is a subjective visual check, not a calibrated blur or refresh-rate measurement.' },
+  { id: 'motion', label: 'Motion', group: 'Motion', kind: 'motion', limitation: 'This is a subjective visual check. Sweep speed is a browser animation setting; it does not measure blur, panel response time, or refresh rate.' },
 ]
 
 export const DISPLAY_TESTS: DisplayTestCard[] = [
@@ -58,10 +60,10 @@ export const DISPLAY_TESTS: DisplayTestCard[] = [
     id: 'gradient',
     title: 'Gradient',
     eyebrow: 'COLOR RAMP',
-    description: 'Look for visible bands or abrupt changes in a smooth color ramp.',
-    duration: 'About 20 sec',
+    description: 'Compare horizontal and vertical color ramps for visible bands or abrupt changes.',
+    duration: 'About 30 sec',
     icon: 'gradient',
-    limitation: 'Color management and panel processing affect the result.',
+    limitation: 'Color management and panel processing affect the result; the browser cannot identify where banding originates.',
   },
   {
     id: 'checkerboard',
@@ -85,10 +87,10 @@ export const DISPLAY_TESTS: DisplayTestCard[] = [
     id: 'motion',
     title: 'Motion',
     eyebrow: 'MOTION',
-    description: 'Watch the moving bar and note any blur or trailing you can see.',
+    description: 'Watch a moving bar at an adjustable sweep speed and note any blur or trailing you see.',
     duration: 'About 20 sec',
     icon: 'motion',
-    limitation: 'This does not measure refresh rate or response time.',
+    limitation: 'Changing the browser animation speed does not measure refresh rate or panel response time.',
   },
 ]
 
@@ -105,6 +107,7 @@ export const GUIDED_SLIDES = DISPLAY_SLIDES
 
 export function slidesForTest(testId: string): DisplaySlide[] {
   if (testId === 'solid-colors') return DISPLAY_SLIDES.filter((slide) => slide.group === 'Solid colors')
+  if (testId === 'gradient') return DISPLAY_SLIDES.filter((slide) => slide.group === 'Gradient')
   if (testId === 'pixel-grid') return DISPLAY_SLIDES.filter((slide) => slide.id === 'pixel-grid')
   return DISPLAY_SLIDES.filter((slide) => slide.id === testId)
 }
@@ -113,7 +116,7 @@ export function patternName(testId: string): string {
   return DISPLAY_TESTS.find((test) => test.id === testId)?.title ?? DISPLAY_SLIDES.find((slide) => slide.id === testId)?.label ?? 'Display check'
 }
 
-export function PatternView({ slide, zoom = 1, paused = false }: { slide: DisplaySlide; zoom?: number; paused?: boolean }) {
+export function PatternView({ slide, zoom = 1, paused = false, motionDurationMs = 2600 }: { slide: DisplaySlide; zoom?: number; paused?: boolean; motionDurationMs?: number }) {
   if (slide.kind === 'solid') {
     return <div className="pattern-solid" style={{ backgroundColor: slide.color }} role="img" aria-label={`${slide.label} test pattern`} />
   }
@@ -128,7 +131,8 @@ export function PatternView({ slide, zoom = 1, paused = false }: { slide: Displa
   }
 
   if (slide.kind === 'gradient') {
-    return <div className="pattern-gradient" role="img" aria-label="Smooth color gradient" />
+    const orientation = slide.orientation ?? 'horizontal'
+    return <div className={`pattern-gradient pattern-gradient-${orientation}`} role="img" aria-label={`${orientation === 'horizontal' ? 'Horizontal' : 'Vertical'} smooth color gradient`} />
   }
 
   if (slide.kind === 'checkerboard') {
@@ -154,7 +158,7 @@ export function PatternView({ slide, zoom = 1, paused = false }: { slide: Displa
   }
 
   return (
-    <div className={`pattern-motion ${paused ? 'is-paused' : ''}`} role="img" aria-label="Moving white bar on black background">
+    <div className={`pattern-motion ${paused ? 'is-paused' : ''}`} role="img" aria-label="Moving white bar on black background" style={{ '--motion-duration': `${motionDurationMs}ms` } as CSSProperties}>
       <span className="motion-bar" />
       <span className="motion-marker motion-marker-left" />
       <span className="motion-marker motion-marker-right" />

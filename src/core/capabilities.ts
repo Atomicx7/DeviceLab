@@ -46,7 +46,7 @@ export function detectDevice(): DeviceSnapshot {
     hasPointerEvents: 'PointerEvent' in window,
     hasFullscreen: Boolean(document.documentElement.requestFullscreen),
     hasWakeLock: 'wakeLock' in navigator,
-    isSecureContext: window.isSecureContext,
+    isSecureContext: Boolean(window.isSecureContext),
     colorGamut,
   }
 }

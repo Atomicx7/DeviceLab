@@ -3,8 +3,8 @@
 **Status:** Approved product baseline for implementation<br />
 **Repository:** DeviceLab<br />
 **Product name:** TestMyDevice<br />
-**Positioning:** A browser-based test bench for the screen and touch input you can observe.<br />
-**Version:** V1 — mobile-first screen/touch checks, optional arcade games, and Pocket Lab experiments<br />
+**Positioning:** A local-first browser test bench for a guided device check, selected browser APIs, and separate user-reported hands-on observations.<br />
+**Version:** V1 — seven-step Smart Device Health Check, pre-purchase phone inspection, local reports, optional arcade games, and Pocket Lab experiments<br />
 **Primary platform:** Mobile web<br />
 **Stack:** React + TypeScript + Vite
 
@@ -12,13 +12,13 @@
 
 ## 1. Product definition
 
-TestMyDevice is a browser-based utility that helps people inspect a phone's display and touchscreen, understand what the browser can report about the device, and save a clear record of what they observed. An optional Pocket Lab offers permission-gated microphone and sensor experiments that are separate from hardware diagnostics and reports.
+TestMyDevice is a browser-based utility that helps people inspect browser-rendered screen patterns and received touch input, try practical browser-assisted checks for audio, vibration, camera preview, and exposed sensors, and save a clear record of what the browser observed and what the user noticed. Selected device checks can be appended to local inspection reports; they describe API activity and subjective impressions, not certified hardware condition. Pocket Lab remains an optional experiment area with its own non-reporting mode.
 
-The V1 experience should feel like a focused inspection instrument, not an administrative dashboard or a collection of unrelated web demos. The signature moment is a safe, responsive, fullscreen display-pattern player. Touch diagnostics and a plain-language report complete the first useful workflow.
+The V1 experience should feel like a focused inspection instrument, not an administrative dashboard or a collection of unrelated web demos. The seven-step Smart Device Health Check is the guided workflow; individual checks remain discoverable in the picker, and a dedicated pre-purchase phone inspection pairs that same browser check with a separate hands-on checklist. All results stay local by default and preserve the difference between browser evidence and user-reported observations.
 
 ### Visual and interaction direction
 
-The selected direction is **B — Arcade Sampler**: acid-lime ground, aubergine ink, warm-ivory work surfaces, pixel/mono display accents with plain-sans instructions, and tomato-red marks reserved for browser-received pointer input. The phone-first home screen is a clear launcher with three large choices: a guided full check, a specific test, or a game. Keep the display player pattern-first, with real browser-rendered patterns as its visual material. Use hard rules and square controls, not a generic dashboard, glass blur, invented metrics, or decorative heat maps. Pocket Lab readouts use source labels and explicit caveats rather than a combined device score. Motion is brief and state-led; reduced-motion preferences remove nonessential movement. Display colors in the player remain isolated from the app theme.
+The selected direction is **B — Arcade Sampler**: acid-lime ground, aubergine ink, warm-ivory work surfaces, pixel/mono display accents with plain-sans instructions, and tomato-red marks reserved for browser-received pointer input. The phone-first home pairs a clear full-check action and a **Select manual tests** link with a powerable CRT containing a small, opt-in Dino Dash game. The game is local-only, reads no device data, and keeps its temporary score out of reports. CRT and game sounds are synthesized locally and follow the shared sound preference. Keep the display player pattern-first, with real browser-rendered patterns as its visual material. Use hard rules and square controls, not a generic dashboard, glass blur, invented metrics, or decorative heat maps. Pocket Lab readouts use source labels and explicit caveats rather than a combined device score. Motion is brief and state-led, implemented with lightweight CSS rather than video or canvas; reduced-motion preferences remove ambient motion and provide a static-obstacle game treatment. Display colors in the player remain isolated from the app theme.
 
 ### Product promise
 
@@ -27,11 +27,20 @@ The selected direction is **B — Arcade Sampler**: acid-lime ground, aubergine 
 - Keep tests and report data on the device by default.
 - State clearly what was rendered, what the user observed, and what the browser cannot determine.
 
+### What browser-assisted checks do and do not establish
+
+- **Screen:** the browser displays color, gradient, contrast, detail, and motion patterns for the user to inspect. Browser evidence records which patterns the app rendered; it does not inspect or measure the physical panel, identify dead pixels, or measure refresh/response time.
+- **Touch:** the page records pointer events it receives during drawing, grid, edge, and multitouch tasks. Finger-task evidence counts touch input only. These events do not certify the touchscreen controller or measure physical sampling rate or latency.
+- **Selected device checks:** the browser can generate speaker-test tones, analyze a live microphone level, report whether a vibration request was accepted, show a local camera preview, and return sensor readings where exposed. These checks record only what the browser API did and the user's own impression; they do not prove output routing, physical movement, camera quality, sensor calibration, or hardware condition.
+- **Device information:** values are reported by browser APIs and may be approximate or unavailable; the app does not infer a phone model or internal component condition.
+- **Not reliably tested from a web page:** battery health, charging hardware, physical button function, network hardware quality, internal damage, or definitive speaker/camera/microphone condition. Use manufacturer diagnostics and hands-on checks for these.
+- **Reports:** browser evidence and the user's own impression are separate fields. Unsupported APIs and incomplete/denied checks remain unsupported or inconclusive; they are never silently converted into hardware failures. No browser result is a diagnosis or hardware certification.
+
 ### Product principles
 
 1. **Honest results:** browser-based inspection is not a hardware certification. Never turn observations into a universal health score.
 2. **Local first:** no V1 backend, account, upload of test data, or third-party analytics.
-3. **Permission minimal:** core display and touch tests need no microphone or sensor access. Optional Pocket Lab tools request only the permission their specific experiment needs, after an explicit start action.
+3. **Permission minimal:** screen and touch tests request no microphone, camera, or sensor access. Microphone, camera, and sensor capture starts only after the user chooses its specific action; vibration is requested only after a tap. Pocket Lab experiments follow the same per-tool opt-in rule.
 4. **User controlled:** fullscreen, tests, report creation, export, and deletion are initiated by the user.
 5. **Resilient:** unsupported APIs and interrupted sessions produce understandable states, not broken workflows.
 6. **Accessible:** the normal application works with keyboard, screen readers, reduced motion, and small viewports.
@@ -42,7 +51,7 @@ The selected direction is **B — Arcade Sampler**: acid-lime ground, aubergine 
 | Audience | Job to be done in V1 | Main entry point |
 |---|---|---|
 | Everyday phone owner | Check for visible display issues and try the touchscreen | Home → Display Lab or Touch Lab |
-| Second-hand buyer or seller | Walk through repeatable screen and touch checks before a transaction | Home → Guided display and touch checks |
+| Second-hand buyer or seller | Run browser-assisted checks and record separate hands-on observations before a transaction | Home → Pre-purchase phone inspection |
 | Repair technician | Run individual checks and keep a concise, user-observation-based record | Test catalog → individual test → report |
 
 V1 serves these audiences with one test engine. The guided buyer/seller handoff workflow, technician accounts, customer management, and shop features are future work, not V1 commitments.
@@ -52,27 +61,32 @@ V1 serves these audiences with one test engine. The guided buyer/seller handoff 
 ### Included
 
 - Responsive application shell with adaptive System / Light / Dark theme.
-- Phone-first home with direct choices for a guided screen + touch check, an individual test, or a game.
-- A test picker for specific display patterns and touch exercises.
+- Phone-first home centered on the Smart Device Health Check and a direct individual-test picker; optional games and sensor experiments stay secondary.
+- A resumable seven-step Smart Device Health Check that reuses the existing display, touch, speaker, microphone, vibration, camera-preview, and sensor routes and appends each recorded result to one local report.
+- A dedicated pre-purchase phone inspection with six hands-on checklist items, explicitly stored as user observations rather than browser evidence, plus an optional Smart Check that reuses the same local inspection report. Do not request or collect IMEI or serial numbers.
+- A test picker for individual display patterns, touch exercises, and browser-assisted speaker, microphone, vibration, camera-preview, and sensor checks, with optional local inspection sessions to group results and context into one resumable report.
 - An optional Play page with the Metal Detector magnetic-field game, short tap/memory games, and direct Pocket Lab tool links beneath Star Catch. Games are just for fun; scores are not diagnostic or reported.
 - Display Lab with solid colors, grayscale, gradient, contrast/checkerboard, fine-grid, and motion patterns.
 - Safe fullscreen player with in-player instructions, navigation, and exit; inline fallback when fullscreen is unavailable.
 - Touch Lab with continuous drawing, coverage grid, edge checks, and observed multi-touch tracking.
 - Device Information page containing browser-reported environment and capability details.
-- Optional Pocket Lab for a permission-gated live mic-level meter, browser-exposed pressure/light/magnetometer/motion readings, and a playful relative tilt/field sweep. These are memory-only experiments, not core diagnostics or report results.
-- Normalized results and a report that distinguishes automated observations from user-reported observations.
-- Local report history and client-side PDF export without an account.
+- Browser-assisted checks for generated speaker tones, live microphone level, vibration requests, local camera preview, and browser-exposed sensors. Each requests access only after a user action and saves aggregate browser observations separately from the user's impression.
+- Optional Pocket Lab for permission-gated mic-level and sensor experiments plus a playful relative tilt/field sweep. In Pocket Lab experiment mode, readings remain memory-only and are not report results.
+- Normalized results and reports that distinguish browser-recorded task evidence from the user's impression, and preserve unsupported, incomplete, and user-reported outcomes as separate states.
+- Local report history, resumable inspection sessions, client-side PDF export, validated JSON backup/restore, and user-initiated plain-text copy/share for support or AI handoff without an account or automatic upload.
+- A Help & support route with permission troubleshooting, capability limits, and instructions for reviewing a report before sharing.
+- Clear local-storage error and partial-list states that do not imply reports were deleted or hide available backup options.
 - Graceful unsupported, denied, interrupted, empty, and error states.
 - Offline operation of core tests after the application shell has been cached (M5; see the implementation plan).
 
 ### Explicitly out of scope for V1
 
-- Camera, battery-health, proximity, or any sensor-based hardware diagnosis. Pocket Lab audio and sensor experiments are a separate, optional feature; they do not certify or report device condition.
+- Hardware certification or definitive diagnosis of camera, speaker, microphone, vibration motor, battery health, proximity, charging, physical controls, network hardware, or sensor condition. The selected browser-assisted checks only report observable API activity and user impressions.
 - Exact phone-model or physical-component identification.
 - A universal device-health percentage, certification, or automated dead-pixel diagnosis.
 - Accounts, cloud sync, report hosting, shareable report URLs, QR lookup, and server-side storage.
 - Repair-shop profiles, customer management, subscriptions, community benchmarks, or advertising.
-- Importing executable or externally supplied report content.
+- Executing imported content or importing arbitrary report data; only versioned, validated TestMyDevice JSON backups are supported.
 
 ## 4. Information architecture and navigation
 
@@ -81,16 +95,20 @@ V1 serves these audiences with one test engine. The guided buyer/seller handoff 
 | Route | Screen |
 |---|---|
 | `/` | Home / quick start |
-| `/tests` | Choose an individual display or touch test |
-| `/tests/full` | Guided full-check overview |
+| `/tests` | Choose a display, touch, or device check |
+| `/tests/full` | Seven-step Smart Device Health Check and local report progress |
+| `/tests/inspection/phone` | Pre-purchase phone inspection with separate hands-on checklist and optional Smart Check |
 | `/play` | Optional arcade games |
 | `/tests/display` | Display Lab catalog and instructions |
 | `/tests/display/:testId` | Display test player/session |
 | `/tests/touch` | Touch Lab catalog |
 | `/tests/touch/:testId` | Touch exercise/session |
+| `/tests/device/:deviceTestId` | Browser-assisted speaker, microphone, vibration, camera, or sensor check |
+| `/support` | Permission troubleshooting, scope, and report handoff guidance |
 | `/pocket-lab` | Optional, permission-gated Pocket Lab experiments |
 | `/device` | Device Information |
-| `/reports` | Local report history |
+| `/more` | Secondary tools, install guidance, and report-backup shortcut |
+| `/reports` | Local report history and JSON backup/restore |
 | `/reports/:reportId` | Report detail |
 | `*` | Helpful not-found page with a route back home |
 
@@ -99,22 +117,29 @@ The player route hides the normal application shell while a test is active. Relo
 ### Navigation behavior
 
 - **Desktop / wide tablet:** a compact horizontal header with the TestMyDevice identity, direct links to Overview, Display Lab, Touch Lab, Pocket Lab, Device Info, and Reports, a local-first indicator, and an appearance control.
-- **Mobile:** compact top bar and a four-item bottom navigation for Home, Tests, Play, and Reports. Device information and Pocket Lab are reachable from Home; Pocket Lab is also linked from Play and is not mixed into diagnostic navigation. The full-screen player does not show the app navigation.
+- **Mobile:** compact top bar and a five-item bottom navigation for Home, Tests, Play, Reports, and More. Device information and Pocket Lab are reachable from More; Pocket Lab is also linked from Play and stays separate from diagnostics. The full-screen player does not show the app navigation.
 - Theme selection is available from the header in System / Light / Dark modes, with keyboard-operable menu behavior.
 
 ### Primary workflows
 
-**Guided full check**
+**Smart Device Health Check**
 
-1. Home → Run a full check.
-2. Review the two steps: guided screen patterns, then the touch coverage grid.
-3. Start the screen step; fullscreen is requested only from the Start gesture and falls back inline.
-4. Save a display observation locally, then continue directly to the touch step.
-5. Complete the touch grid and save the combined two-result report. No microphone or sensor access is requested.
+1. Home → Start testing → review the seven steps: display patterns, touch coverage, speaker output, microphone input, vibration request, camera preview, and available sensors.
+2. Choose Start guided check to create one local, resumable report. The overview itself requests no device access.
+3. Open each existing test module from its guided step. Display fullscreen starts only from its explicit Start gesture and falls back inline; microphone, camera, vibration, and sensor actions begin only after their specific Start/request control.
+4. Record browser evidence separately from the user's impression. A user may skip any step; skipped, unsupported, permission-denied, failed, or incomplete states are not treated as success.
+5. Continue or resume from the guided flow without replacing the report. Finish with one local report and no combined health score or hardware diagnosis.
+
+**Pre-purchase phone inspection**
+
+1. Home → Start phone inspection; enter an optional label/context without sensitive identifiers.
+2. Record six hands-on items: body/glass/frame, physical buttons, ports/charging, calls/connectivity, battery/heat/safety, and ownership/activation. Answers and notes are user-reported manual observations, not browser results.
+3. Optionally run the seven-step Smart Check. Its browser results append to the same local phone-inspection report, with optional actions still behind their explicit controls.
+4. Review the local report, skip unfinished items honestly, or resume before finishing. Never enter or collect IMEI or serial data; the app cannot verify ownership, battery health, charging hardware, or physical condition.
 
 **Quick display inspection**
 
-1. Home → Choose a test → Screen, or open Display Lab.
+1. Home → Select manual tests → Screen, or open Display Lab. Optionally start or resume a local inspection session from the picker to group results.
 2. Choose a pattern or start the guided pattern sequence.
 3. Read a short explanation and brightness reminder.
 4. Explicitly start the player; request fullscreen from that gesture when supported.
@@ -124,26 +149,35 @@ The player route hides the normal application shell while a test is active. Relo
 
 **Touch inspection**
 
-1. Home → Choose a test → Touch, or open Touch Lab.
+1. Home → Select manual tests → Touch, or open Touch Lab. An active inspection session keeps manual results together; standalone saving remains available.
 2. Choose Drawing, Coverage Grid, Edge Accuracy, or Multi-touch.
 3. Read what the exercise can and cannot establish.
 4. Interact with the test surface; the page must not scroll from touch gestures inside it.
 5. Finish or exit; record an observation and review the captured interaction summary.
+
+**Browser-assisted device check**
+
+1. Open Tests and choose Speaker output, Microphone input, Vibration / haptics, Camera preview, or Motion & sensor readings. Optionally start/resume a local inspection session first.
+2. Read the check-specific scope and privacy note. No permission or capture starts on route entry.
+3. Tap the named action to generate tones, request microphone/camera access, request a brief vibration, or start supported sensors. The user can stop live capture.
+4. Review the browser observation separately from the physical impression. Denied/unsupported APIs and interrupted checks remain not completed or unsupported; they are not hardware failures.
+5. Save the result locally or append it to the active inspection. Reports retain aggregate sensor/mic measurements and browser observations, never raw audio or camera video.
 
 **Optional Pocket Lab tools and Metal Detector game**
 
 1. Open Pocket Lab from Home or Play, or launch the featured Metal Detector game from Home/Play.
 2. Choose Sound, Sensors, or Field in the fixed selector; all options stay visible without horizontal scrolling.
 3. Opening the page or switching panels starts nothing. Start a tool or game explicitly; unsupported sensors remain unavailable.
-4. Metal Detector is a magnetometer-powered game of relative field pings, not a real metal detector or object locator. It never creates a report.
+4. Metal Detector prefers relative magnetometer pings; when that sensor is unavailable or fails to start, it can use an explicitly requested compass heading fallback labeled in degrees. Neither mode locates metal or objects, and the game never creates a report.
 5. Stop or leave. Audio is not recorded; readings and game scores are not saved, reported, or uploaded.
 
 **Report review/export**
 
-1. Open Reports → select a local report.
-2. Review date, environment, individual test statuses, user observations, measurements, and limitations.
-3. Export a PDF only after an explicit user action; the export is generated locally.
-4. Delete a report or clear all local report data from the reports area.
+1. Open Reports → select a local report; in-progress sessions are labeled and can be resumed.
+2. Review date, browser-reported environment, task evidence, user impressions, measurements, and limitations.
+3. Copy or share a plain-text support/AI summary, or export a PDF or versioned JSON backup, only after an explicit user action; summaries and PDFs are generated locally.
+4. Review any summary or export before forwarding it; nothing is sent automatically. Restore a validated JSON backup by merging reports and skipping duplicate IDs. If local storage is incomplete, show a warning and keep export of available reports enabled.
+5. Delete a report or clear all local report data from the reports area.
 
 ## 5. Detailed screen specifications
 
@@ -154,15 +188,17 @@ The player route hides the normal application shell while a test is active. Relo
 **Content and hierarchy**
 
 1. Compact brand header, local-only indicator, theme control, and phone-sized navigation.
-2. Plain heading: **“What would you like to do?”** with one short line of supporting copy.
-3. Three large thumb-friendly choices, in order: **Run a full check**, **Choose a test**, and **Play a game**. Do not lead with a display-pattern preview.
-4. A compact Pocket Lab section with the featured Metal Detector game and an All tools link; this creates a useful scroll without starting any sensor. The direct Sound, Sensors, and Field links live in Play directly below Star Catch.
-5. A small route to Device information and a recent report only when a saved report exists. Pocket Lab stays optional and separate from core test results.
+2. A simple retro hero with a short, plain-language intro and a high-contrast **Run a full check** action in both themes. Do not lead with a display-pattern preview.
+3. Place **Select manual tests** directly under the full-check action and link it to the individual-test picker.
+4. Include a small, interactive CRT with a power toggle and an opt-in Dino Dash mini-game. Power/audio effects are user-triggered and follow the shared sound preference. The game uses no device readings or permissions; its temporary score never enters reports. Keep CRT effects lightweight and honor reduced-motion preferences.
+5. A compact Pocket Lab section with the featured Metal Detector game and an All tools link; this creates a useful scroll without starting any sensor. The direct Sound, Sensors, and Field links live in Play directly below Star Catch.
+6. A small route to Device information and a recent report only when a saved report exists. Pocket Lab stays optional and separate from core test results.
 
 **Behavior and states**
 
-- Run a full check opens a short two-step overview (display patterns, then touch coverage) before any test or fullscreen request.
-- Choose a test opens a simple screen/touch picker with direct links to individual exercises.
+- Start testing opens the seven-step Smart Device Health Check overview before creating the local report or starting any check. Microphone, camera, vibration, and sensor actions begin only after the user selects the relevant control.
+- Start phone inspection opens the dedicated pre-purchase flow; browser checks and hands-on observations are clearly separated and share one local report.
+- Select manual tests opens a categorized picker for screen, touch, browser-assisted device checks, and a link to the phone-inspection workflow.
 - Play features Metal Detector first, then Star Catch with Sound Meter, Sensor Readings, and Field Explorer links directly beneath it; Color Memory remains a just-for-fun game. Games are not diagnostics and do not create reports.
 - Home remains useful at 320 CSS px with no horizontal overflow, readable labels, and touch targets at least 44 CSS px where practical.
 
@@ -243,8 +279,9 @@ The catalog has four exercises:
 
 **Touch interaction requirements**
 
-- Use Pointer Events and relative coordinates derived from the current test container bounds.
+- Use Pointer Events and coordinates derived from the active test surface; map grid coverage against the visible grid bounds.
 - Track pointer IDs independently; handle pointer down/move/up/cancel and lost capture.
+- Only touch pointer input counts toward finger-task evidence. Keep keyboard, mouse, and pen input separate in prompts and saved observations.
 - Use pointer capture where appropriate, and `touch-action: none` only on the active test surface.
 - Do not disable browser scrolling or gestures outside the active test surface.
 - Recalculate dimensions and coordinate mapping after resize or orientation change without discarding already completed cells.
@@ -279,37 +316,51 @@ Display groups:
 
 Label every value as browser-reported or observed. Do not use this screen for device fingerprinting or send values to a server.
 
-### Screen 08 — Reports (`/reports` and `/reports/:reportId`)
+### Screen 08 — Browser-assisted device check (`/tests/device/:deviceTestId`)
+
+**Purpose:** make selected browser APIs useful for an inspection while keeping privacy, limitations, and user agency explicit.
+
+- Offer Speaker output, Microphone input, Vibration / haptics, Camera preview, and Motion & sensor readings from the test picker.
+- Route entry starts no audio, camera, vibration, or sensor request. Each API or capture starts only after its named user action; camera and microphone receive only their needed media constraint.
+- Speaker output generates a short, gentle tone sequence only on tap. State that the browser cannot confirm the output route.
+- Microphone input displays relative dBFS only. Analyze locally in memory; never record or persist samples.
+- Vibration requests use brief patterns after a tap. Save browser acceptance separately from what the user felt.
+- Camera shows a local live preview; do not capture stills or video. Stop tracks on Stop, page hide/page exit, route change, and unmount.
+- Sensor capture starts only after a tap and stops on Stop, page hide/page exit, route change, and unmount. Save only browser-reported aggregate values and API observations in report mode.
+- After a check, show the browser evidence and user impression as distinct sources. Denial/interruption is inconclusive; missing API is unsupported, not failed. A completed browser action alone is not a hardware pass.
+- Results can stand alone in local history or append to an in-progress inspection session. Store no raw audio, image, or video.
+
+### Screen 09 — Reports (`/reports` and `/reports/:reportId`)
 
 **Report list**
 
 - Newest first; show local date, report ID, number of tests completed, and attention/inconclusive count.
-- Empty state explains that reports are saved on this device and offers a first display check.
+- Empty state explains that reports are saved on this device and offers a first browser-assisted check.
 - Provide delete-one and clear-all actions with confirmation and keyboard access.
 
 **Report detail**
 
 1. Report ID, local creation date/time, and optional user-entered device label (for example, “Phone being inspected”).
 2. Browser-reported environment snapshot.
-3. Individual tests and their results, including not-run and unsupported distinctions.
+3. Individual tests and their results, with browser evidence, user impression, and unsupported/incomplete distinctions kept separate.
 4. Measurements and user notes, each clearly sourced.
 5. Limitations and report disclaimer.
-6. **Export PDF** action.
+6. **Copy summary**, **Share summary** when Web Share is available, and **Export PDF** actions.
 
-Generate PDF client-side. The export must be explicit, reviewable, and include the limitation/disclaimer. Reports remain useful without an account or network. V1 does not create a hosted link or QR lookup. Do not automatically include user-entered notes in telemetry (there is no telemetry).
+Generate summaries and PDF client-side. Every handoff action is user initiated; review the copied/shared/downloaded content before forwarding it. The plain-text summary omits the raw user-agent string and includes relevant evidence, impressions, measurements, limitations, and browser-reported context. Reports remain useful without an account or network. V1 does not create a hosted link or QR lookup; there is no telemetry.
 
-### Screen 09 — Pocket Lab (`/pocket-lab`, optional)
+### Screen 10 — Pocket Lab (`/pocket-lab`, optional)
 
 **Purpose:** offer approachable, clearly optional microphone and sensor experiments without presenting them as proof of device health.
 
 - Present Sound meter, Sensor readings, and Field explorer through a fixed three-option selector; no horizontal scrolling is needed.
 - Keep each input off until its own explicit Start action. No prompt occurs on route entry or panel selection.
-- Use one concise privacy note: audio is analyzed live and never recorded; readings are not saved, reported, or uploaded.
+- Use one concise privacy note: audio is analyzed live and never recorded; Pocket Lab experiment readings are not saved, reported, or uploaded.
 - Sound displays a live mic-relative dBFS level only; it is not calibrated dB SPL.
 - Sensor readings show available pressure, magnetic field, ambient light, and short-session step-cadence estimates in source units; unsupported/blocked metrics remain clearly labeled.
-- The separate featured Metal Detector game in Arcade/Home uses relative magnetic-field pings only; it is not a real metal detector or object locator and must never guide utility checks or drilling.
-- Stop all readings on Stop, hidden page, page exit, route change, or unmount; no reading becomes a report/PDF.
-- See [Pocket Lab specification](POCKET_LAB_SPEC.md) for privacy, lifecycle, safety, and acceptance requirements.
+- The separate featured Metal Detector game in Arcade/Home prefers relative magnetic-field pings and may offer a clearly labeled, permission-gated compass heading fallback. Neither mode locates metal or objects; it must never guide utility checks or drilling.
+- Stop all readings on Stop, hidden page, page exit, route change, or unmount. In this experiment route, no reading becomes a report/PDF; report-mode sensor capture is limited to the separate `/tests/device/sensors` check.
+- See [Pocket Lab specification](POCKET_LAB_SPEC.md) for experiment-mode privacy, lifecycle, safety, and acceptance requirements.
 
 ## 6. Visual system and accessibility
 
@@ -398,25 +449,46 @@ export type TestStatus =
   | "failed"
   | "inconclusive"
   | "unsupported"
-  | "not_run";
+  | "permission_denied"
+  | "skipped"
+  | "not_run"; // retained for older schema-v1 reports
 
-export type TestCategory = "display" | "touch" | "device";
+export type TestCategory = "display" | "touch" | "device" | "manual";
 export type ObservationSource = "browser" | "user";
+export type ObservationKind = "impression" | "action" | "note";
 
 export interface TestObservation {
   source: ObservationSource;
+  kind?: ObservationKind; // optional for compatibility with older schema-v1 observations
   text: string;
   recordedAt: string;
 }
 
 export interface TestResult {
   testId: string;
-  status: TestStatus;
+  title: string;
+  category: TestCategory;
+  status: TestStatus; // user impression or task outcome, never a hardware verdict
+  evidenceStatus?: "complete" | "incomplete" | "not_applicable" | "permission_denied" | "skipped" | "failed";
+  evidenceSummary?: string; // browser-recorded task evidence, separate from user observations
   startedAt: string;
   completedAt: string;
   observations: TestObservation[];
   measurements?: Record<string, number | string | boolean>;
   limitations: string[];
+}
+
+export interface InspectionReport {
+  id: string;
+  schemaVersion: 1;
+  createdAt: string;
+  device: DeviceSnapshot;
+  results: TestResult[];
+  label?: string;
+  context?: string;
+  sessionType?: "inspection" | "full_check";
+  sessionStatus?: "in_progress" | "complete";
+  inspectionProfile?: "pre_purchase_phone";
 }
 
 export interface SupportResult {
@@ -451,21 +523,24 @@ The runner owns cancellation and always calls `dispose()` in a `finally` path. S
 - `failed`: a defined, reproducible test criterion was not met. Do not use this as a synonym for “the pattern displayed.”
 - `inconclusive`: interruption, ambiguous result, or insufficient evidence.
 - `unsupported`: required API/behavior is unavailable; this is not a failure.
-- `not_run`: the user did not perform the test.
+- `permission_denied`: the browser denied a requested permission. It does not say whether hardware works.
+- `skipped`: the user chose not to run or assess the step. It is recorded as not performed, never passed.
+- `not_run`: retained when reading older schema-v1 reports; new user-initiated omissions use `skipped`.
 
 ### Report data and persistence
 
-A report contains a generated local ID, schema version, creation timestamp, environment snapshot, test results, optional user-provided label/notes, and limitations. Store reports in IndexedDB. Store theme preference in local storage. Implement migrations or versioned reads before changing the report schema. V1 has no sync, analytics, or report upload. A user may delete one report or all local reports.
+A report contains a generated local ID, schema version, creation timestamp, browser-reported environment snapshot, task results, optional user-provided label/context, session type/status, and limitations. Store reports in IndexedDB with a local-storage fallback; surface warnings when only a partial list can be read. Store preferences locally. Implement versioned reads before changing the report schema. Users can export a validated JSON backup, restore by merging reports and skipping duplicate IDs, delete one report, or clear all local reports. V1 has no sync, analytics, or report upload.
 
 ## 8. Privacy and security requirements
 
 - No network calls are needed to run tests or generate reports. Static assets may be fetched during the initial app load and cached for offline use.
-- Core display and touch routes never request microphone or sensor access. Pocket Lab is the sole optional exception: each tool requests only what it needs after an explicit Start action.
-- Pocket Lab audio/sensor readings remain in memory only; they are not stored, cached as readings, added to reports/PDFs, logged, or transmitted. Stop active tracks/listeners on Stop, page hide/page exit, route change, and unmount.
-- No camera, location, or clipboard permission is requested by any V1 route.
-- Keep report data, test notes, and measurements in IndexedDB. Never transmit them.
+- Screen and touch routes never request microphone, camera, or sensor access. The separate device-check routes request microphone/camera/sensor access only after the user chooses that specific test; speaker tones and vibration requests also require a tap. Pocket Lab tools follow their own explicit Start actions.
+- Microphone audio is analyzed in a short-lived in-memory buffer, never recorded or persisted. Camera video is only a live local preview and is never stored. Stop active media tracks, audio contexts, vibration requests, sensors, and listeners on Stop, page hide/page exit, route change, and unmount.
+- Pocket Lab experiment-mode audio/sensor readings remain in memory only and do not enter reports/PDFs. Report-mode device checks may save aggregate browser observations and the user-selected impression, never raw audio or video.
+- Clipboard and Web Share are attempted only after an explicit user action. A copied/shared summary, PDF, or JSON backup is reviewable and leaves the app only when the user chooses to share it; there is no automatic upload.
+- Keep report data, test notes, and measurements in local browser storage. Never transmit them automatically.
 - Do not fingerprint the device. Do not infer a model, refresh rate, panel type, or hardware capability from a user-agent string.
-- Do not execute imported/report-supplied code. V1 has no report import feature.
+- Do not execute imported/report-supplied code. Accept only the versioned JSON backup schema, validate report fields and size, and skip duplicate IDs.
 - Escape and validate user-entered labels/notes when rendering and exporting.
 - Export PDFs only after the user chooses Export; explain that a downloaded/exported report can be shared outside the app.
 - Use HTTPS in deployment. Add a restrictive Content Security Policy compatible with the app’s bundled assets, and audit dependencies before beta.
@@ -507,11 +582,44 @@ Acceptance IDs are release gates, not aspirations. Automated checks can verify a
 |---|---|
 | R-01 | Each registered test has an ID, category, description, support check, and result contract. An unsupported test is shown as Unsupported, never as Failed. |
 | R-02 | Runner cleanup runs after success, cancellation, thrown error, component unmount, and browser interruption. No unhandled promise rejection occurs in normal flows. |
-| R-03 | Results record start/end timestamps, status, observation sources, limitations, and only real measurements. Not-run tests remain visibly distinct. |
-| R-04 | Reports are saved and readable offline after creation; page reload does not lose them. Deleting one/all reports removes the IndexedDB records. |
-| R-05 | PDF includes the environment, date, tests/statuses, sourced observations, limitations, and disclaimer; long content is not clipped or silently omitted. PDF generation makes no network request. |
-| R-06 | Device information is labeled browser-reported/observed, omits unavailable values, and never guesses exact model, panel, battery health, or refresh rate. |
-| R-07 | User notes are escaped in report detail and PDF; no report or note is sent to a server. |
+| R-03 | Results record timestamps, user-facing status, browser evidence state/summary, source- and kind-labeled observations, limitations, and only real measurements. Browser evidence, user impressions, user actions, and manual notes remain distinguishable. Skipped, unsupported, permission-denied, failed, and incomplete states are never presented as success; legacy `not_run` values remain readable. |
+| R-04 | Reports persist in IndexedDB with a local-storage fallback and remain readable after reload/offline creation. Errors and partial lists are explained; deletion/clear operate on available local stores without implying hidden data was deleted. |
+| R-05 | PDF includes browser-reported environment, date, task evidence, user impressions, session context/status, limitations, and a scope disclaimer; long content is not clipped or silently omitted. PDF generation makes no network request. |
+| R-06 | Device information is labeled browser-reported/observed, omits unavailable values, and never guesses exact model, panel, battery health, or refresh rate. Clipboard failure gives a visible alternative. |
+| R-07 | User notes are escaped in report detail, PDF, and JSON backup; no report or note is sent to a server. |
+| R-08 | Individual tests and manual checklist observations can be appended to one local report. In-progress sessions can be resumed and completed; versioned JSON backup/restore validates content, merges reports, and skips duplicate IDs while preserving schema-v1 compatibility. |
+
+### Smart Device Health Check
+
+| ID | Acceptance criterion |
+|---|---|
+| G-01 | The guided flow contains seven ordered steps: display patterns, touch coverage, speaker output, microphone input, vibration request, camera preview, and available sensors. It reuses the existing test modules rather than duplicating test implementations. |
+| G-02 | Starting the guided flow creates one local report; the same report ID is carried through every step and results append without replacing earlier results. An in-progress flow can be resumed from its saved state. |
+| G-03 | The overview starts no device API. Microphone, camera, vibration, and sensor actions begin only after the user chooses that specific action. |
+| G-04 | Every step can be skipped. Skipped, unsupported, permission-denied, failed, and incomplete outcomes are explicit and never map to success or imply a hardware defect. |
+| G-05 | Each report result keeps browser evidence separate from user impressions/actions. Finishing creates no combined health score and makes no browser verdict on inaccessible physical properties. |
+
+### Pre-purchase phone inspection
+
+| ID | Acceptance criterion |
+|---|---|
+| I-01 | The dedicated phone-inspection flow records six hands-on items: body/glass/frame, physical buttons/controls, ports/charging, calls/connectivity, battery/heat/safety, and ownership/activation. The answer choices distinguish no issue noticed, a concern, unsure, and not checked. |
+| I-02 | Hands-on answers and notes are stored as user-reported manual observations, separate from browser evidence. Browser test results may be added only by explicitly running the relevant Smart Check step. |
+| I-03 | The hands-on checklist and Smart Check can be resumed in the same local report; finishing is explicit and does not change skipped or incomplete items into passes. |
+| I-04 | The inspection asks users not to enter IMEI or serial numbers and collects neither. It does not claim to verify ownership, activation locks, battery health, charging circuitry, physical buttons, water resistance, or other inaccessible hardware properties. |
+
+### Browser-assisted device checks
+
+| ID | Acceptance criterion |
+|---|---|
+| B-01 | Entering a device-check route starts no microphone, camera, vibration, or sensor request. Each action begins only after its own explicit user gesture. |
+| B-02 | Speaker check generates a short, non-clipping tone sequence only on tap; the report says software generation does not confirm the physical output route. |
+| B-03 | Microphone check analyzes a relative dBFS level locally, releases tracks and audio context on Stop/hidden/page exit/route change/unmount, and never records or persists audio samples. |
+| B-04 | Vibration check uses brief user-requested patterns and records browser acceptance separately from what the user felt; request acceptance is not a physical vibration measurement. |
+| B-05 | Camera check requests video-only access after Start, displays a local preview, never stores a still/video, and stops tracks on Stop/hidden/page exit/route change/unmount. |
+| B-06 | Sensor check starts only on tap, displays only readings actually exposed by the browser, stops all sensors/listeners on Stop/hidden/page exit/route change/unmount, and saves aggregate readings only in device-check report mode. |
+| B-07 | Browser evidence and user impression remain source-labeled and separate. Denied or interrupted capture is inconclusive; an unavailable API is unsupported, never a hardware failure. |
+| B-08 | Report handoff and PDF include device-check evidence, impression, limitations, and a scope disclaimer. Copy/share/export require user action and do not upload automatically. |
 
 ### Optional Pocket Lab
 
@@ -522,21 +630,22 @@ Acceptance IDs are release gates, not aspirations. Automated checks can verify a
 | P-03 | The live mic meter is labeled dBFS, never dB SPL; the relative digital signal is not presented as calibrated loudness. |
 | P-04 | Pressure, magnetometer, ambient light, and motion values appear only when exposed; blocked and unsupported states are explicit and are not reported as device failures. |
 | P-05 | Pressure-derived height is relative; cadence is a short motion estimate; ambient light is browser-reported lux; magnetic field values are device-axis sensor readings. |
-| P-06 | Tilt is relative. The field explorer and featured Metal Detector game identify relative field changes only, not real metal/object detection, and warn against utility checks or drilling. |
-| P-07 | Sensor values are memory-only and never enter reports, PDFs, persistent storage, logs, analytics, or network requests. Access stops on Stop, page hide/page exit, route change, and unmount. |
-| P-08 | Metal Detector is the featured Home/Arcade game, starts the magnetometer only after a tap, stops on every exit path, and never saves scores/readings or creates a report. |
+| P-06 | Tilt is relative. The field explorer and featured Metal Detector distinguish relative magnetic-field changes from compass-heading fallback readings, make no metal/object claim, and warn against utility checks or drilling. |
+| P-07 | Pocket Lab experiment-mode sensor values are memory-only and never enter reports, PDFs, persistent storage, logs, analytics, or network requests. Access stops on Stop, page hide/page exit, route change, and unmount. The separate `/tests/device/sensors` report-mode check may save aggregate browser readings with a distinct user impression. |
+| P-08 | Metal Detector is the featured Home/Arcade game, starts direct magnetometer sampling only after a tap and requests orientation permission only for an explicit compass fallback, stops on every exit path, and never saves scores/readings or creates a report. |
 
 ### Product quality and compatibility
 
 | ID | Acceptance criterion |
 |---|---|
-| Q-01 | No horizontal overflow at a 320 CSS px viewport; the four-item mobile navigation prioritizes Home, Tests, Play, and Reports, with Device information and Pocket Lab reachable from their relevant pages. |
+| Q-01 | No horizontal overflow at a 320 CSS px viewport; the five-item mobile navigation contains Home, Tests, Play, Reports, and More, with Device Information and Pocket Lab reachable from More. |
 | Q-02 | Normal application controls are keyboard-operable with visible focus, semantic labels, status text not conveyed by color alone, and reduced-motion support. |
 | Q-03 | Touch visualization targets smooth interaction on supported phones; profile and optimize if the test is visibly janky on target devices. “60 FPS” is a target, not a universal guarantee. |
-| Q-04 | Core display and touch workflows work offline after the application shell has been cached; no backend is required. |
-| Q-05 | No permission prompts occur on route entry. Pocket Lab requests only after an explicit Start action; audio is never recorded to a file, and sensor/audio values are not persisted, analyzed remotely, or uploaded. No analytics scripts or report upload exist in V1. |
+| Q-04 | Core display and touch workflows work offline after the application shell has been cached; status copy distinguishes confirmed cached-shell readiness from unknown/not-ready state. No backend is required. |
+| Q-05 | No permission prompts occur on route entry. Microphone, camera, vibration, and sensor actions begin only after their explicit user gesture. Audio/video are never recorded or persisted; Pocket Lab readings remain memory-only, while device-check reports may retain aggregate readings and user impressions. No report upload or analytics exists in V1. |
 | Q-06 | Release sign-off includes Android Chrome and iOS Safari on physical phones, not just desktop emulation. |
-| Q-07 | Website controls have a subtle, locally generated click sound by default with a persistent off switch; suppress it during diagnostic tests, Pocket Lab capture, and the Metal Detector game so it cannot affect measurements. No sound is recorded or uploaded. |
+| Q-07 | The shared sound preference is explicitly scoped to website click and Home demo sounds, not physical phone buttons or speaker testing; generic clicks are suppressed during tests and sensor/game routes. No sound is recorded or uploaded. |
+| Q-08 | Web app manifest, app icons, install guidance, and service-worker metadata describe the optional installable app. The UI does not promise offline availability until the shell is confirmed cached. |
 
 ## 10. Product language and result safeguards
 
@@ -546,4 +655,4 @@ Avoid: “certified,” “guaranteed healthy,” “100% working,” “precise
 
 ---
 
-**V1 product decision:** keep the display and touch inspection flow as the core. The optional Pocket Lab is a separate, permission-gated experiment area that does not extend the diagnostic/report contract; camera, cloud sync, and technician workflows remain future work.
+**V1 product decision:** use the seven-step Smart Device Health Check as the guided browser-assisted workflow and provide a dedicated pre-purchase phone inspection that keeps hands-on observations separate while reusing the same local report. Optional device access stays behind explicit user actions; skipped, unsupported, denied, failed, and incomplete results remain honest non-success states. Preserve schema-v1 compatibility, do not calculate a combined health score, and make no browser verdicts for inaccessible physical properties. Never collect IMEI or serial data. Pocket Lab experiment mode and arcade games remain outside reports; hardware diagnosis, cloud sync, hosted reports, and technician workflows remain out of scope.

@@ -3,9 +3,9 @@ import { createResult, reportTitle, shortReportId, STATUS_LABELS } from './repor
 import { DISPLAY_SLIDES, DISPLAY_TESTS, slidesForTest } from '../features/display/patterns'
 
 describe('display pattern catalog', () => {
-  it('keeps ten individually named, deterministic patterns', () => {
-    expect(DISPLAY_SLIDES).toHaveLength(10)
-    expect(new Set(DISPLAY_SLIDES.map((slide) => slide.id)).size).toBe(10)
+  it('keeps eleven individually named, deterministic patterns', () => {
+    expect(DISPLAY_SLIDES).toHaveLength(11)
+    expect(new Set(DISPLAY_SLIDES.map((slide) => slide.id)).size).toBe(11)
     expect(DISPLAY_TESTS).toHaveLength(6)
   })
 
@@ -15,16 +15,18 @@ describe('display pattern catalog', () => {
     ])
   })
 
-  it('returns one configured pattern for an individual check', () => {
-    expect(slidesForTest('gradient').map((slide) => slide.id)).toEqual(['gradient'])
+  it('returns both gradient orientations and states the motion limitation', () => {
+    expect(slidesForTest('gradient').map((slide) => slide.id)).toEqual(['gradient-horizontal', 'gradient-vertical'])
+    expect(slidesForTest('gradient').map((slide) => slide.orientation)).toEqual(['horizontal', 'vertical'])
     expect(slidesForTest('pixel-grid')[0]?.limitation).toMatch(/CSS pixels/i)
+    expect(slidesForTest('motion')[0]?.limitation).toMatch(/does not measure.*refresh rate|refresh rate.*does not measure/i)
   })
 })
 
 describe('normalized report results', () => {
   it('keeps status labels plain and distinct', () => {
-    expect(STATUS_LABELS.passed).toBe('Evidence complete · no issue noticed')
-    expect(STATUS_LABELS.unsupported).toBe('Not supported')
+    expect(STATUS_LABELS.passed).toBe('User impression · no issue noticed')
+    expect(STATUS_LABELS.unsupported).toBe('Unsupported')
     expect(STATUS_LABELS.not_run).toBe('Not run')
   })
 

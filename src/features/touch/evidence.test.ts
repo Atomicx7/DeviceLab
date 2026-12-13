@@ -51,7 +51,7 @@ describe('touch evidence helpers', () => {
     expect(sumPolylineDistance([{ x: 12, y: 5 }])).toBe(0)
   })
 
-  it('requires substantive drawing, full pointer coverage, all edges and corners, or simultaneous touch IDs', () => {
+  it('requires clear touch traces, full square coverage, all sides and corners, or two touch pointers at once', () => {
     expect(touchEvidenceIsComplete({ testId: 'drawing', completedStrokes: 2, sampledPoints: 20, distanceCssPx: 800 })).toBe(false)
     expect(touchEvidenceIsComplete({ testId: 'drawing', completedStrokes: 3, sampledPoints: 9, distanceCssPx: 300 })).toBe(true)
     expect(touchEvidenceIsComplete({ testId: 'grid', touchedCells: 19 })).toBe(false)
