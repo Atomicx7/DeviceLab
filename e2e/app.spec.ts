@@ -50,24 +50,50 @@ test('Smart Check overview stays as a responsive row list instead of collapsing 
   }
 })
 
-test('touch tests remain immersive without native fullscreen and keep the test controls reachable', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
-  const page = await context.newPage()
-  await page.addInitScript(() => {
-    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: undefined })
-  })
-  await openPage(page, '/tests/touch/grid')
-  await page.getByRole('button', { name: /start touch test/i }).click()
-  await expect(page.getByRole('status').filter({ hasText: /native fullscreen is unavailable/i })).toBeVisible()
-  const session = page.locator('.touch-session-page')
-  await expect(session).toHaveCSS('position', 'fixed')
-  await expect(page.locator('.topbar')).toBeHidden()
-  await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeHidden()
-  await expect(session.getByRole('button', { name: 'Enter fullscreen' })).toBeVisible()
-  await expect(session.getByRole('group', { name: 'Touch the grid touch input test surface' })).toBeVisible()
-  await expect(session.getByRole('group', { name: '20-square touch coverage grid' }).getByRole('button')).toHaveCount(20)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  await context.close()
+test('touch tests remain immersive without native fullscreen and keep the controls inside the mobile toolbar', async ({ browser }) => {
+  for (const width of [390, 320]) {
+    const context = await browser.newContext({ viewport: { width, height: 844 } })
+    const page = await context.newPage()
+    await page.addInitScript(() => {
+      Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: undefined })
+    })
+    await openPage(page, '/tests/touch/grid')
+    await page.getByRole('button', { name: /start touch test/i }).click()
+    await expect(page.getByRole('status').filter({ hasText: /native fullscreen is unavailable/i })).toBeVisible()
+    const session = page.locator('.touch-session-page')
+    const toolbar = session.locator('.touch-run-toolbar')
+    const actions = toolbar.locator('.touch-run-actions')
+    const fullscreenButton = session.getByRole('button', { name: 'Enter fullscreen' })
+    const finishButton = session.getByRole('button', { name: 'Finish' })
+    const surface = session.getByRole('group', { name: 'Touch the grid touch input test surface' })
+    await expect(session).toHaveCSS('position', 'fixed')
+    await expect(page.locator('.topbar')).toBeHidden()
+    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeHidden()
+    await expect(fullscreenButton).toBeVisible()
+    await expect(finishButton).toBeVisible()
+    await expect(actions.getByRole('button')).toHaveCount(2)
+    await expect(surface).toBeVisible()
+    await expect(session.getByRole('group', { name: '20-square touch coverage grid' }).getByRole('button')).toHaveCount(20)
+
+    const toolbarBox = await toolbar.boundingBox()
+    const fullscreenBox = await fullscreenButton.boundingBox()
+    const finishBox = await finishButton.boundingBox()
+    const surfaceBox = await surface.boundingBox()
+    if (!toolbarBox || !fullscreenBox || !finishBox || !surfaceBox) throw new Error('Touch toolbar or exercise surface was not laid out.')
+    expect(fullscreenBox.y).toBeCloseTo(finishBox.y, 0)
+    expect(finishBox.y + finishBox.height).toBeLessThanOrEqual(toolbarBox.y + toolbarBox.height - 6)
+    expect(surfaceBox.y - (toolbarBox.y + toolbarBox.height)).toBeGreaterThanOrEqual(8)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+
+    await finishButton.click()
+    const retryButton = session.getByRole('button', { name: 'Retry' })
+    await expect(retryButton).toBeVisible()
+    const finishedToolbarBox = await toolbar.boundingBox()
+    const retryBox = await retryButton.boundingBox()
+    if (!finishedToolbarBox || !retryBox) throw new Error('Finished touch controls were not laid out.')
+    expect(retryBox.y + retryBox.height).toBeLessThanOrEqual(finishedToolbarBox.y + finishedToolbarBox.height - 6)
+    await context.close()
+  }
 })
 
 test('skip link moves keyboard users to the main content', async ({ page }) => {

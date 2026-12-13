@@ -2146,8 +2146,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visibl
   gap: 13px;
   min-height: 60px;
   padding: 8px 9px 8px 12px;
-  display: flex;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  display: grid;
 }
+.touch-run-actions { align-items: center; gap: 7px; margin: 0; display: flex; }
+.touch-run-actions .button { min-height: 40px; white-space: nowrap; }
+.touch-run-actions .touch-finished-actions { margin-left: 0; }
 .touch-run-state {
   color: var(--text-strong);
   font: 400 9px/1.6 var(--font-display);
@@ -2160,19 +2164,14 @@ button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visibl
   color: var(--text-muted);
   font: 400 9px/1.6 var(--font-display);
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px 13px;
-  margin-left: auto;
+  margin: 0;
   display: flex;
 }
 .touch-run-metrics b {
   color: var(--text-strong);
   font: 400 10px/1.5 var(--font-display);
-}
-.touch-run-toolbar>.button {
-  min-height: 40px;
-}
-.touch-run-state+.touch-run-metrics+.button {
-  margin-left: 0;
 }
 .touch-fullscreen-notice {
   border: 2px solid var(--text-strong);
@@ -4186,15 +4185,18 @@ button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visibl
     font-size: 11px;
   }
   .touch-run-toolbar {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 7px 9px;
     padding: 8px;
   }
   .touch-run-state {
+    min-width: 0;
     font-size: 9px;
+    white-space: normal;
   }
   .touch-run-metrics {
-    flex: 1;
+    min-width: 0;
+    align-items: center;
     justify-content: flex-end;
     gap: 5px 8px;
     font-size: 9px;
@@ -4202,12 +4204,34 @@ button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visibl
   .touch-run-metrics b {
     font-size: 9px;
   }
-  .touch-run-toolbar>.button,.touch-finished-actions {
+  .touch-run-actions {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
     width: 100%;
+    min-width: 0;
+  }
+  .touch-run-actions > .button {
+    min-width: 0;
+    min-height: 46px;
+    gap: 6px;
+    padding-inline: 7px;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .touch-run-actions.is-finished .touch-fullscreen-toggle,
+  .touch-run-actions .touch-finished-actions {
+    grid-column: 1 / -1;
+  }
+  .touch-run-actions .touch-finished-actions {
+    width: 100%;
+    min-width: 0;
     margin: 0;
   }
-  .touch-finished-actions .button {
-    flex: 1;
+  .touch-run-actions .touch-finished-actions .button {
+    flex: 1 1 0;
+    min-width: 0;
   }
   .touch-test-surface {
     height: min(56vh,470px);
@@ -5934,7 +5958,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visibl
   .touch-preflight-limit { font-size: 13px; }
   .touch-run-state, .touch-run-metrics { font: 700 11px/1.4 var(--plain-mono); }
   .touch-run-metrics b { font-size: 12px; }
-  .touch-run-toolbar > .button, .touch-finished-actions .button { min-height: 46px; }
+  .touch-run-actions > .button, .touch-finished-actions .button { min-height: 46px; }
   .touch-test-surface { min-height: 310px; height: min(54vh, 430px); }
   .coverage-cell { min-height: 40px; font-size: 11px; }
   .arcade-back, .home-device-link, .pocket-mini-button { touch-action: manipulation; }
@@ -6118,7 +6142,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visibl
   .touch-preflight-start { width: 100%; }
   .touch-preflight-meta { gap: 7px 12px; }
   .touch-session-header { align-items: flex-start; flex-direction: column; gap: 8px; }
-  .touch-run-toolbar { flex-wrap: wrap; }
   .touch-run-metrics { margin-left: 0; }
 }
 
