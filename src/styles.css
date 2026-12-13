@@ -2716,9 +2716,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visibl
   z-index: 20;
   position: sticky;
 }
-.touch-session-page:fullscreen .touch-test-surface {
-  height: clamp(260px,48vh,640px);
-  min-height: 260px;
+.touch-session-page:fullscreen.is-running .touch-test-surface {
+  flex: 1 1 0%;
+  height: auto;
+  min-height: 0;
 }
 .evidence-state {
   color: var(--text-muted);
@@ -6814,3 +6815,51 @@ body.touch-mode .touch-run-toolbar { position: sticky; top: max(0px, env(safe-ar
 body.touch-mode .touch-session-header { align-items: flex-start; gap: 8px; }
 body.touch-mode .touch-session-header p { max-width: none; font-size: 14px; line-height: 1.4; }
 body.touch-mode .touch-test-surface { height: min(62vh, 620px); min-height: 360px; }
+
+/* Make the exercise surface use the actual remaining immersive viewport. */
+.touch-session-page:fullscreen.is-running { gap: 8px; overflow-y: hidden; }
+.touch-session-page:fullscreen.is-running .touch-session-header { align-items: center; flex-direction: row; gap: 8px; }
+.touch-session-page:fullscreen.is-running .touch-session-header p,
+.touch-session-page:fullscreen.is-running .session-time-chip,
+.touch-session-page:fullscreen.is-running .grid-coverage-readout,
+.touch-session-page:fullscreen.is-running .edge-coverage-list,
+.touch-session-page:fullscreen.is-running .drawing-evidence-readout,
+.touch-session-page:fullscreen.is-running .multi-evidence-readout,
+.touch-session-page:fullscreen.is-running .touch-evidence-footer { display: none; }
+.touch-session-page:fullscreen.is-running .touch-session-header h1 { margin: 0; font-size: clamp(18px, 3vw, 24px); line-height: 1.15; }
+.touch-session-page:fullscreen.is-running .touch-test-surface { flex: 1 1 0%; height: auto; min-height: 0; }
+body.touch-mode .touch-session-page.is-running { gap: 8px; overflow-y: hidden; }
+body.touch-mode .touch-session-page.is-running .touch-session-header { align-items: center; flex-direction: row; gap: 8px; flex: 0 0 auto; }
+body.touch-mode .touch-session-page.is-running .touch-session-header p,
+body.touch-mode .touch-session-page.is-running .session-time-chip,
+body.touch-mode .touch-session-page.is-running .grid-coverage-readout,
+body.touch-mode .touch-session-page.is-running .edge-coverage-list,
+body.touch-mode .touch-session-page.is-running .drawing-evidence-readout,
+body.touch-mode .touch-session-page.is-running .multi-evidence-readout,
+body.touch-mode .touch-session-page.is-running .touch-evidence-footer { display: none; }
+body.touch-mode .touch-session-page.is-running .touch-session-header h1 { margin: 0; font-size: clamp(18px, 3vw, 24px); line-height: 1.15; }
+body.touch-mode .touch-session-page.is-running .touch-test-surface { flex: 1 1 0%; height: auto; min-height: 0; }
+
+/* Compass fallback indicator (kept separate from the direct field sensor UI). */
+.compass-heading-visual {
+  position: relative;
+  width: min(100%, 220px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 2px;
+  border: 2px solid var(--text-strong);
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--text-strong);
+}
+.compass-heading-visual > svg { transition: transform .2s ease; }
+.compass-heading-visual > span {
+  position: absolute;
+  bottom: 14%;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font: 700 11px/1.2 var(--plain-mono);
+}

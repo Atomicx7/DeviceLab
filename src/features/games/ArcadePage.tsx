@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DinoDashGame } from './DinoDashGame'
-import { getNativeSensorConstructor, hasMotionEvent, requestEventPermission, sensorErrorMessage, type NativeSensor } from '../pocket/sensorApi'
+import { compassHeadingFromEvent, getNativeSensorConstructor, hasMotionEvent, requestEventPermission, sensorErrorMessage, type NativeSensor } from '../pocket/sensorApi'
 
 const TARGET_SECONDS = 20
 const METAL_DETECTOR_SECONDS = 30
@@ -44,21 +44,6 @@ interface MagnetometerLease {
 }
 
 type MetalDetectorMode = 'magnetometer' | 'compass'
-
-function normalizeHeading(heading: number): number {
-  return ((heading % 360) + 360) % 360
-}
-
-function compassHeadingFromEvent(event: Event): number | null {
-  const orientation = event as DeviceOrientationEvent & { webkitCompassHeading?: number }
-  if (typeof orientation.webkitCompassHeading === 'number' && Number.isFinite(orientation.webkitCompassHeading)) {
-    return normalizeHeading(orientation.webkitCompassHeading)
-  }
-  if (orientation.absolute && typeof orientation.alpha === 'number' && Number.isFinite(orientation.alpha)) {
-    return normalizeHeading(orientation.alpha)
-  }
-  return null
-}
 
 function headingDifference(current: number, baseline: number): number {
   const signedDifference = ((current - baseline + 540) % 360) - 180

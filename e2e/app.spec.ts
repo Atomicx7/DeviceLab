@@ -73,6 +73,7 @@ test('touch tests remain immersive without native fullscreen and keep the contro
     await expect(finishButton).toBeVisible()
     await expect(actions.getByRole('button')).toHaveCount(2)
     await expect(surface).toBeVisible()
+    await expect(session.locator('.grid-coverage-readout')).toBeHidden()
     await expect(session.getByRole('group', { name: '20-square touch coverage grid' }).getByRole('button')).toHaveCount(20)
 
     const toolbarBox = await toolbar.boundingBox()
@@ -83,6 +84,7 @@ test('touch tests remain immersive without native fullscreen and keep the contro
     expect(fullscreenBox.y).toBeCloseTo(finishBox.y, 0)
     expect(finishBox.y + finishBox.height).toBeLessThanOrEqual(toolbarBox.y + toolbarBox.height - 6)
     expect(surfaceBox.y - (toolbarBox.y + toolbarBox.height)).toBeGreaterThanOrEqual(8)
+    expect(surfaceBox.height).toBeGreaterThan(844 * 0.6)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 
     await finishButton.click()

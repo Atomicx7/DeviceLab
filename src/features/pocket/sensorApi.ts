@@ -21,6 +21,27 @@ export function hasMotionEvent(name: 'DeviceMotionEvent' | 'DeviceOrientationEve
   return typeof candidate !== 'undefined' || eventName in window
 }
 
+export function hasAmbientLightEvent(): boolean {
+  const constructor = (window as unknown as Record<string, unknown>).DeviceLightEvent
+  return 'ondevicelight' in window || typeof constructor === 'function'
+}
+
+export function ambientLightValueFromEvent(event: Event): number | null {
+  const reading = event as Event & { value?: unknown; illuminance?: unknown }
+  const value = typeof reading.value === 'number' ? reading.value : reading.illuminance
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+}
+
+export function compassHeadingFromEvent(event: Event): number | null {
+  const orientation = event as DeviceOrientationEvent & { webkitCompassHeading?: number }
+  const heading = typeof orientation.webkitCompassHeading === 'number' && Number.isFinite(orientation.webkitCompassHeading)
+    ? orientation.webkitCompassHeading
+    : orientation.absolute && typeof orientation.alpha === 'number' && Number.isFinite(orientation.alpha)
+      ? orientation.alpha
+      : null
+  return heading === null ? null : ((heading % 360) + 360) % 360
+}
+
 /** Invoke this directly from the user's click handler to preserve browser user activation. */
 export function requestEventPermission(name: 'DeviceMotionEvent' | 'DeviceOrientationEvent', absolute = false): Promise<boolean> {
   const candidate = (window as unknown as Record<string, unknown>)[name] as { requestPermission?: (absolute?: boolean) => Promise<string> | string } | undefined
